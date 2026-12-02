@@ -1,0 +1,79 @@
+[project]
+name = "policy-qa"
+version = "0.1.0"
+description = "Answers questions about Nigerian policy and budget documents, with sources."
+readme = "README.md"
+authors = [
+    { name = "rashdev10", email = "rasheediskilu.dev@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "pydantic-settings>=2.16.3",
+    "typer>=0.29.3",
+]
+
+[project.scripts]
+policy-qa = "policy_qa.cli:app"
+
+[build-system]
+requires = ["uv_build>=0.12.21,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "import-linter>=2.17",
+    "mypy>=2.4.1",
+    "pre-commit>=4.7.0",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.6",
+]
+
+# ---------------------------------------------------------------- tooling ---
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+# Design docs contain shorthand Python snippets that are illustrative, not runnable code.
+extend-exclude = ["docs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "N"]
+
+[tool.mypy]
+python_version = "3.12"
+disallow_untyped_defs = true
+warn_unused_ignores = true
+
+[[tool.mypy.overrides]]
+module = "policy_qa.core.*"
+strict = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = ["slow: needs real models or large files (run with -m slow)"]
+
+[tool.coverage.run]
+source = ["policy_qa"]
+omit = ["*/app/*", "*/integrations/*"]
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true
+
+# Architecture rule (design §6.1): imports may only point downwards.
+# `|` = siblings that must stay independent; `:` = siblings that may import each other.
+[tool.importlinter]
+root_package = "policy_qa"
+
+[[tool.importlinter.contracts]]
+name = "Layered architecture (design §6.1)"
+type = "layers"
+layers = [
+    "policy_qa.cli | policy_qa.app",
+    "policy_qa.evaluation",
+    "policy_qa.pipeline",
+    "policy_qa.ingest : policy_qa.text : policy_qa.analysis : policy_qa.retrieval : policy_qa.generation : policy_qa.integrations",
+    "policy_qa.core",
+]
