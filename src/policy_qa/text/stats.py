@@ -1,15 +1,57 @@
-"""Word statistics: split text into words, count them, and find the most frequent ones.
+"""Word statistics: split text into words, count them, and find the most frequent ones."""
 
-YOUR TASK (Stage 1, Task 6): implement everything below until every test in
-``tests/unit/text/test_stats.py`` passes. Run them with:
-
-    uv run pytest tests/unit/text/test_stats.py -v
-"""
+import re
+from collections import Counter
 
 # Very common words that carry little meaning on their own ("the", "and", ...).
 # Removing them makes word counts show what a document is actually ABOUT.
-# YOUR TASK: fill this in. It must contain at least: the, and, of, a, to, in.
-STOPWORDS: frozenset[str] = frozenset()
+STOPWORDS: frozenset[str] = frozenset(
+    {
+        "a",
+        "an",
+        "and",
+        "are",
+        "as",
+        "at",
+        "be",
+        "by",
+        "for",
+        "from",
+        "has",
+        "have",
+        "he",
+        "her",
+        "his",
+        "i",
+        "in",
+        "is",
+        "it",
+        "its",
+        "of",
+        "on",
+        "or",
+        "our",
+        "she",
+        "that",
+        "the",
+        "their",
+        "them",
+        "they",
+        "this",
+        "to",
+        "us",
+        "was",
+        "we",
+        "were",
+        "will",
+        "with",
+        "you",
+        "your",
+    }
+)
+
+# A word: letters/digits, optionally joined by ' . or - BETWEEN letters/digits.
+TOKEN = re.compile(r"[a-z0-9]+(?:['.\-][a-z0-9]+)*")
 
 
 def tokenize(text: str) -> list[str]:
@@ -17,14 +59,13 @@ def tokenize(text: str) -> list[str]:
 
     A token is letters and digits, optionally joined by an apostrophe, full stop or hyphen
     that sits BETWEEN two letters/digits: ``"education's"``, ``"n3.5"``, ``"state-owned"``.
-    Use this pattern: ``r"[a-z0-9]+(?:['.\\-][a-z0-9]+)*"`` on the lowercased text.
     """
-    raise NotImplementedError("Task 6: implement tokenize")
+    return TOKEN.findall(text.lower())
 
 
 def count_words(text: str) -> int:
     """Return the number of tokens in ``text``."""
-    raise NotImplementedError("Task 6: implement count_words")
+    return len(tokenize(text))
 
 
 def word_frequencies(
@@ -36,4 +77,15 @@ def word_frequencies(
     - ``remove_stopwords=True`` (the default) leaves out every word in ``STOPWORDS``.
     - ``top_n`` keeps only the first ``top_n`` pairs; ``None`` keeps them all.
     """
-    raise NotImplementedError("Task 6: implement word_frequencies")
+    words = tokenize(text)
+    if remove_stopwords:
+        words = [word for word in words if word not in STOPWORDS]
+
+    counts = Counter(words)
+
+    # Most frequent first; ties broken alphabetically.
+    pairs = sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))
+
+    if top_n is not None:
+        pairs = pairs[:top_n]
+    return pairs
