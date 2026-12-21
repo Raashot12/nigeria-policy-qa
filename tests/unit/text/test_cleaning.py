@@ -88,3 +88,9 @@ def test_cleans_a_pdf_extract(pdf_extract_path: Path) -> None:
     assert "Page 1 of 3" not in cleaned
     assert "\f" not in cleaned
     assert "persist, barring major supply shocks." in cleaned
+
+
+def test_running_header_on_each_new_page_keeps_the_page_break() -> None:
+    """The header starts each page (after the form feed); removing it must not lose the break."""
+    text = "Header\nwe expect growth, barring\n\fHeader\nmajor shocks.\n\fHeader\nEnd."
+    assert clean_text(text) == "we expect growth, barring major shocks.\n\nEnd."
