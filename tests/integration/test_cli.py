@@ -79,6 +79,17 @@ def test_empty_file(tmp_path: Path) -> None:
     assert "empty" in result.output
 
 
+@pytest.mark.parametrize("command", ["stats", "search"])
+def test_undecodable_file_is_a_clean_error(tmp_path: Path, command: str) -> None:
+    p = tmp_path / "binary.txt"
+    p.write_bytes(b"Budget \x81 text")
+    args = [command, str(p)] + (["budget"] if command == "search" else [])
+    result = runner.invoke(app, args)
+    assert result.exit_code == 1
+    assert "Error:" in result.output
+    assert "Traceback" not in result.output
+
+
 @pytest.fixture
 def fresh_settings() -> Iterator[None]:
     """Settings are cached; clear the cache so a test's environment variables are read."""
