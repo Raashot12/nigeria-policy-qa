@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from policy_qa.core.exceptions import PolicyQAError, QueryError
 from policy_qa.core.interfaces import Retriever
 from policy_qa.core.models import Chunk, SearchHit
 from policy_qa.retrieval.keyword import KeywordRetriever
@@ -74,6 +75,22 @@ def test_duplicate_query_words_count_once(retriever: KeywordRetriever) -> None:
     assert hit.explanation == "matched: inflation"
 
 
+def test_stopwords_in_the_query_are_ignored(retriever: KeywordRetriever) -> None:
+    """A filler word like "and" must not turn "no matches" into a false hit."""
+    assert retriever.search("spaceship and") == []
+
+
+def test_stopwords_do_not_lower_the_score(retriever: KeywordRetriever) -> None:
+    hit = retriever.search("the inflation")[0]
+    assert hit.score == 1.0
+    assert hit.explanation == "matched: inflation"
+
+
+def test_query_of_only_stopwords_still_searches(retriever: KeywordRetriever) -> None:
+    """If EVERY query word is a stopword, search for them anyway rather than refuse."""
+    assert hit_texts(retriever.search("and")) == ["Education and inflation both matter."]
+
+
 def test_more_occurrences_rank_higher() -> None:
     r = KeywordRetriever()
     r.index(make_chunks("Tax policy.", "Tax, tax and more tax."))
@@ -100,6 +117,16 @@ def test_invalid_input(retriever: KeywordRetriever) -> None:
     with pytest.raises(ValueError):
         retriever.search(" ,, ")
     with pytest.raises(ValueError):
+        retriever.search("education", k=0)
+
+
+def test_invalid_input_raises_query_error(retriever: KeywordRetriever) -> None:
+    """A project error (so the CLI prints it nicely) that is still a ValueError."""
+    with pytest.raises(QueryError) as caught:
+        retriever.search(" ,, ")
+    assert isinstance(caught.value, PolicyQAError)
+    assert isinstance(caught.value, ValueError)
+    with pytest.raises(QueryError):
         retriever.search("education", k=0)
 
 

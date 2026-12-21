@@ -12,3 +12,10 @@ class PolicyQAError(Exception):
 
 class DocumentLoadError(PolicyQAError):
     """A document could not be loaded: the file is missing, unreadable or empty."""
+
+
+class QueryError(PolicyQAError, ValueError):
+    """A search request is invalid: the query has no words, or ``k`` is below 1.
+
+    It is also a ``ValueError``, because a bad argument value is exactly what it describes.
+    """

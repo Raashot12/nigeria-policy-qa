@@ -53,13 +53,18 @@ STOPWORDS: frozenset[str] = frozenset(
 # A word: letters/digits, optionally joined by ' . or - BETWEEN letters/digits.
 TOKEN = re.compile(r"[a-z0-9]+(?:['.\-][a-z0-9]+)*")
 
+# Word processors turn ' into ‘ or ’. Map both back to ' so "Nigeria’s" == "Nigeria's".
+CURLY_TO_STRAIGHT = str.maketrans({"\u2018": "'", "\u2019": "'"})
+
 
 def tokenize(text: str) -> list[str]:
     """Split ``text`` into lowercase words ("tokens"), dropping punctuation.
 
     A token is letters and digits, optionally joined by an apostrophe, full stop or hyphen
     that sits BETWEEN two letters/digits: ``"education's"``, ``"n3.5"``, ``"state-owned"``.
+    Curly apostrophes (as Word types them) count as straight ones: ``Nigeria’s`` is ``nigeria's``.
     """
+    text = text.translate(CURLY_TO_STRAIGHT)
     return TOKEN.findall(text.lower())
 
 

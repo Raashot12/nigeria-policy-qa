@@ -3,8 +3,9 @@
 from collections import Counter
 from collections.abc import Sequence
 
+from policy_qa.core.exceptions import QueryError
 from policy_qa.core.models import Chunk, SearchHit
-from policy_qa.text.stats import tokenize
+from policy_qa.text.stats import STOPWORDS, tokenize
 
 
 class KeywordRetriever:
@@ -29,22 +30,28 @@ class KeywordRetriever:
         """Return up to ``k`` hits for ``query``, best first.
 
         - Query terms are ``tokenize(query)`` with duplicates removed, keeping their order.
+          Stopwords are dropped, unless every term is a stopword.
         - A chunk matches when at least one term is one of its tokens (whole words only, so
           "education" does not match "educational").
         - ``score`` = matched distinct terms / distinct query terms (from 0.0 to 1.0).
         - Order: score (high first), then total times the matched terms occur in the chunk
           (high first), then the order the chunks were indexed in.
         - ``explanation`` = ``"matched: "`` + the matched terms, in query order, joined by ", ".
-        - Raise ``ValueError`` if the query has no words or ``k < 1``.
+        - Raise ``QueryError`` (a ``ValueError``) if the query has no words or ``k < 1``.
         - Return ``[]`` if nothing has been indexed yet, or nothing matches.
         """
         if k < 1:
-            raise ValueError(f"k must be at least 1, got {k}")
+            raise QueryError(f"k must be at least 1, got {k}")
 
         # The query's words, lowercased, duplicates removed, original order kept.
         terms = list(dict.fromkeys(tokenize(query)))
         if not terms:
-            raise ValueError(f"The query has no words to search for: {query!r}")
+            raise QueryError(f"The query has no words to search for: {query!r}")
+
+        # Ignore filler words ("the", "and"), unless the query has nothing else.
+        meaningful = [term for term in terms if term not in STOPWORDS]
+        if meaningful:
+            terms = meaningful
 
         # (score, occurrences, position, hit) for every chunk that matches.
         results: list[tuple[float, int, int, SearchHit]] = []

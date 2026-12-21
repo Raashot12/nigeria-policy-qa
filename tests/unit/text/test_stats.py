@@ -32,6 +32,13 @@ def test_tokenize_keeps_numbers_and_hyphenated_words() -> None:
     ]
 
 
+def test_curly_apostrophes_match_straight_ones() -> None:
+    """Word turns ' into ’ automatically. Both must give the same token."""
+    assert tokenize("Nigeria\u2019s budget") == ["nigeria's", "budget"]
+    assert tokenize("Nigeria\u2019s budget") == tokenize("Nigeria's budget")
+    assert tokenize("\u2018quoted\u2019") == ["quoted"]
+
+
 def test_tokenize_drops_dangling_punctuation() -> None:
     """A hyphen or apostrophe only joins two words; on its own it is dropped."""
     assert tokenize("- dash - and 'quotes'") == ["dash", "and", "quotes"]

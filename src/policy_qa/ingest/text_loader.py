@@ -23,17 +23,15 @@ class TextLoader:
         - ``text`` is the file's text, unchanged apart from decoding.
         - ``pages`` is a tuple holding one ``Page`` (number 1) with the same text.
 
-        Decoding tries UTF-8 first (``utf-8-sig`` also removes a BOM), then falls back to cp1252.
+        Decoding: UTF-16 if the file starts with a UTF-16 BOM, else UTF-8, else cp1252.
 
         Raises:
-            DocumentLoadError: if the file does not exist or contains only whitespace.
+            DocumentLoadError: if the file does not exist, cannot be decoded, or contains
+                only whitespace.
         """
         if not path.is_file():
             raise DocumentLoadError(f"File not found: {path}")
-        try:
-            text = path.read_text(encoding="utf-8-sig")
-        except UnicodeDecodeError:
-            text = path.read_text(encoding="cp1252")
+        text = _decode(path.read_bytes(), path)
         if not text.strip():
             raise DocumentLoadError(f"File is empty: {path}")
         page = Page(number=1, text=text)
@@ -43,3 +41,17 @@ class TextLoader:
             text=text,
             pages=(page,),
         )
+
+
+def _decode(raw: bytes, path: Path) -> str:
+    """Turn the file's bytes into text, trying the encodings real documents use."""
+    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+        encodings: tuple[str, ...] = ("utf-16",)  # the BOM says which byte order
+    else:
+        encodings = ("utf-8-sig", "cp1252")
+    for encoding in encodings:
+        try:
+            return raw.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+    raise DocumentLoadError(f"Cannot decode {path}: it is not UTF-8, UTF-16 or cp1252 text")

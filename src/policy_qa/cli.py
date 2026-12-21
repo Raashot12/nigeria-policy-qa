@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Annotated
 
 import typer
+from pydantic import ValidationError
 
 from policy_qa import pipeline
 from policy_qa.config import get_settings
@@ -22,7 +23,15 @@ FileArg = Annotated[Path, typer.Argument(help="Path to a .txt document.")]
 @app.callback()
 def main() -> None:
     """Runs before every command. Turns `app` into a command group, so subcommands can be added."""
-    configure_logging(get_settings().log_level)
+    try:
+        settings = get_settings()
+    except ValidationError as error:
+        problems = "; ".join(
+            f"POLICY_QA_{'_'.join(str(part) for part in e['loc']).upper()}: {e['msg']}"
+            for e in error.errors()
+        )
+        raise _fail(Exception(f"Invalid setting. {problems}")) from error
+    configure_logging(settings.log_level)
 
 
 def _fail(error: Exception) -> typer.Exit:
@@ -63,7 +72,7 @@ def search(
     query = " ".join(keywords)
     try:
         hits = pipeline.keyword_search(pipeline.load_document(file), query, k=k)
-    except (PolicyQAError, ValueError) as error:
+    except PolicyQAError as error:
         raise _fail(error) from error
 
     if not hits:

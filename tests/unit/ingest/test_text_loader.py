@@ -46,6 +46,25 @@ def test_empty_file_raises(tmp_path: Path) -> None:
         TextLoader().load(p)
 
 
+def test_undecodable_file_raises(tmp_path: Path) -> None:
+    """Byte 0x81 is invalid in UTF-8 AND undefined in cp1252: a clear error, not a crash."""
+    p = tmp_path / "binary.txt"
+    p.write_bytes(b"Budget \x81 text")
+    with pytest.raises(DocumentLoadError, match="decode"):
+        TextLoader().load(p)
+
+
+@pytest.mark.parametrize("encoding", ["utf-16", "utf-16-be"])
+def test_loads_utf16_files(tmp_path: Path, encoding: str) -> None:
+    """Notepad's "Unicode" option and PowerShell's ``>`` save UTF-16, which starts with a BOM."""
+    p = tmp_path / "unicode.txt"
+    data = "Hello budget".encode(encoding)
+    if encoding == "utf-16-be":
+        data = b"\xfe\xff" + data  # utf-16-be adds no BOM by itself; real files have one
+    p.write_bytes(data)
+    assert TextLoader().load(p).text == "Hello budget"
+
+
 def test_loads_the_sample_speech(sample_speech_path: Path) -> None:
     assert "Appropriation Bill" in TextLoader().load(sample_speech_path).text
 
