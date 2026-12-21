@@ -58,6 +58,14 @@ def test_abbreviation_list_has_the_required_words() -> None:
     assert {"mr", "mrs", "ms", "dr", "hon", "no", "vs", "etc", "e.g", "i.e"} <= ABBREVIATIONS
 
 
+def test_nigerian_titles_are_abbreviations() -> None:
+    text = "Rt. Honourable Speaker, Sen. Bello and Prof. Ade agree. Govt. revenue rose."
+    assert texts(split_sentences(text, "d")) == [
+        "Rt. Honourable Speaker, Sen. Bello and Prof. Ade agree.",
+        "Govt. revenue rose.",
+    ]
+
+
 def test_decimals_do_not_end_sentences() -> None:
     assert texts(split_sentences("We allocate N3.5 trillion. Education gets more.", "d")) == [
         "We allocate N3.5 trillion.",
@@ -93,3 +101,60 @@ def test_splits_the_cleaned_sample_speech(sample_speech_path: Path) -> None:
     assert sentences[1].startswith("Hon. Speaker")
     assert sentences[2] == "Our total budget is N3.5 trillion."
     assert sentences[-1].startswith("Education and inflation are linked")
+
+
+# --- lists and numbered paragraphs (found in a real budget speech) ----------------------------
+
+
+def test_numbered_paragraphs_start_new_chunks() -> None:
+    text = "Key provisions include:\n22. Our allocations rise.\n23. These are linked."
+    assert texts(split_sentences(text, "d")) == [
+        "Key provisions include:",
+        "22. Our allocations rise.",
+        "23. These are linked.",
+    ]
+
+
+def test_bracketed_list_items_are_separate_chunks() -> None:
+    text = "Provisions:\n1) Defence: 5.41 trillion naira\n2) Education: 3.52 trillion naira"
+    assert texts(split_sentences(text, "d")) == [
+        "Provisions:",
+        "1) Defence: 5.41 trillion naira",
+        "2) Education: 3.52 trillion naira",
+    ]
+
+
+def test_dash_bullets_are_separate_chunks() -> None:
+    text = "Support for:\n- the Armed Forces;\n- border security."
+    assert texts(split_sentences(text, "d")) == [
+        "Support for:",
+        "- the Armed Forces;",
+        "- border security.",
+    ]
+
+
+def test_lettered_section_heading_is_one_chunk() -> None:
+    text = "End of section.\nB. Human Capital Development\n30. No nation can grow."
+    assert texts(split_sentences(text, "d")) == [
+        "End of section.",
+        "B. Human Capital Development",
+        "30. No nation can grow.",
+    ]
+
+
+def test_a_number_inside_a_line_is_not_a_list_marker() -> None:
+    assert texts(split_sentences("We spent\n3.5 trillion naira on roads.", "d")) == [
+        "We spent\n3.5 trillion naira on roads."
+    ]
+
+
+def test_splits_a_cleaned_pdf_extract(pdf_extract_path: Path) -> None:
+    text = clean_text(pdf_extract_path.read_text(encoding="utf-8"))
+    chunks = split_sentences(text, "speech")
+    sentences = texts(chunks)
+    assert "1) Defence and security: 5.41 trillion naira" in sentences
+    assert "B. Human Capital Development" in sentences
+    assert "4. Rt. Honourable Speaker, education matters." in sentences
+    assert not any(s.endswith(("\n2.", "\n3.", "\n4.")) for s in sentences)
+    for c in chunks:
+        assert text[c.start_char : c.end_char] == c.text
