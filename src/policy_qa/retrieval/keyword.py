@@ -5,7 +5,7 @@ from collections.abc import Sequence
 
 from policy_qa.core.exceptions import QueryError
 from policy_qa.core.models import Chunk, SearchHit
-from policy_qa.text.stats import tokenize
+from policy_qa.text.stats import STOPWORDS, tokenize
 
 
 class KeywordRetriever:
@@ -30,6 +30,7 @@ class KeywordRetriever:
         """Return up to ``k`` hits for ``query``, best first.
 
         - Query terms are ``tokenize(query)`` with duplicates removed, keeping their order.
+          Stopwords are dropped, unless every term is a stopword.
         - A chunk matches when at least one term is one of its tokens (whole words only, so
           "education" does not match "educational").
         - ``score`` = matched distinct terms / distinct query terms (from 0.0 to 1.0).
@@ -46,6 +47,11 @@ class KeywordRetriever:
         terms = list(dict.fromkeys(tokenize(query)))
         if not terms:
             raise QueryError(f"The query has no words to search for: {query!r}")
+
+        # Ignore filler words ("the", "and"), unless the query has nothing else.
+        meaningful = [term for term in terms if term not in STOPWORDS]
+        if meaningful:
+            terms = meaningful
 
         # (score, occurrences, position, hit) for every chunk that matches.
         results: list[tuple[float, int, int, SearchHit]] = []
