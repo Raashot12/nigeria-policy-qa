@@ -7,8 +7,12 @@ See ``.env.example`` for every setting.
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 
 
 class Settings(BaseSettings):
@@ -17,7 +21,13 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="POLICY_QA_", env_file=".env", extra="ignore")
 
     data_dir: Path = Path("data")
-    log_level: str = "INFO"
+    log_level: LogLevel = "INFO"
+
+    @field_validator("log_level", mode="before")
+    @classmethod
+    def _uppercase_log_level(cls, value: object) -> object:
+        """Accept ``debug`` as well as ``DEBUG``; anything else unknown is rejected."""
+        return value.upper() if isinstance(value, str) else value
 
 
 @lru_cache

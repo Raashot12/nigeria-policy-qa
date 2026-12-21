@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from policy_qa.core.exceptions import PolicyQAError, QueryError
 from policy_qa.core.interfaces import Retriever
 from policy_qa.core.models import Chunk, SearchHit
 from policy_qa.retrieval.keyword import KeywordRetriever
@@ -100,6 +101,16 @@ def test_invalid_input(retriever: KeywordRetriever) -> None:
     with pytest.raises(ValueError):
         retriever.search(" ,, ")
     with pytest.raises(ValueError):
+        retriever.search("education", k=0)
+
+
+def test_invalid_input_raises_query_error(retriever: KeywordRetriever) -> None:
+    """A project error (so the CLI prints it nicely) that is still a ValueError."""
+    with pytest.raises(QueryError) as caught:
+        retriever.search(" ,, ")
+    assert isinstance(caught.value, PolicyQAError)
+    assert isinstance(caught.value, ValueError)
+    with pytest.raises(QueryError):
         retriever.search("education", k=0)
 
 

@@ -1,10 +1,13 @@
 """End-to-end tests of the `policy-qa` command line."""
 
+from collections.abc import Iterator
 from pathlib import Path
 
+import pytest
 from typer.testing import CliRunner
 
 from policy_qa.cli import app
+from policy_qa.config import get_settings
 
 runner = CliRunner()
 
@@ -74,6 +77,25 @@ def test_empty_file(tmp_path: Path) -> None:
     result = runner.invoke(app, ["stats", str(p)])
     assert result.exit_code == 1
     assert "empty" in result.output
+
+
+@pytest.fixture
+def fresh_settings() -> Iterator[None]:
+    """Settings are cached; clear the cache so a test's environment variables are read."""
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
+
+
+def test_bad_log_level_is_a_clean_error(
+    sample_speech_path: Path, monkeypatch: pytest.MonkeyPatch, fresh_settings: None
+) -> None:
+    monkeypatch.setenv("POLICY_QA_LOG_LEVEL", "verbose")
+    result = runner.invoke(app, ["stats", str(sample_speech_path)])
+    assert result.exit_code == 1
+    assert "Error:" in result.output
+    assert "POLICY_QA_LOG_LEVEL" in result.output
+    assert "Traceback" not in result.output
 
 
 # --- stats ----------------------------------------------------------------------------------

@@ -3,6 +3,7 @@
 from collections import Counter
 from collections.abc import Sequence
 
+from policy_qa.core.exceptions import QueryError
 from policy_qa.core.models import Chunk, SearchHit
 from policy_qa.text.stats import tokenize
 
@@ -35,16 +36,16 @@ class KeywordRetriever:
         - Order: score (high first), then total times the matched terms occur in the chunk
           (high first), then the order the chunks were indexed in.
         - ``explanation`` = ``"matched: "`` + the matched terms, in query order, joined by ", ".
-        - Raise ``ValueError`` if the query has no words or ``k < 1``.
+        - Raise ``QueryError`` (a ``ValueError``) if the query has no words or ``k < 1``.
         - Return ``[]`` if nothing has been indexed yet, or nothing matches.
         """
         if k < 1:
-            raise ValueError(f"k must be at least 1, got {k}")
+            raise QueryError(f"k must be at least 1, got {k}")
 
         # The query's words, lowercased, duplicates removed, original order kept.
         terms = list(dict.fromkeys(tokenize(query)))
         if not terms:
-            raise ValueError(f"The query has no words to search for: {query!r}")
+            raise QueryError(f"The query has no words to search for: {query!r}")
 
         # (score, occurrences, position, hit) for every chunk that matches.
         results: list[tuple[float, int, int, SearchHit]] = []
