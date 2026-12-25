@@ -1,10 +1,4 @@
-"""Load the budget CSVs into pandas DataFrames, and refuse files that are wrong.
-
-YOUR TASK (Stage 2, Task 2): implement ``load_budget`` and ``load_year_facts`` until every
-test in ``tests/unit/ingest/test_tabular.py`` passes. Run them with:
-
-    uv run pytest tests/unit/ingest/test_tabular.py -v
-"""
+"""Load the budget CSVs into pandas DataFrames, and refuse files that are wrong."""
 
 from pathlib import Path
 
@@ -39,13 +33,32 @@ def load_budget(path: Path) -> pd.DataFrame:
     - ``total`` isn't ``recurrent + capital`` ("total");
     - the same ministry appears twice in one year ("duplicate");
     - the file has a header but no rows ("no rows").
-
-    Hint: ``pd.read_csv(path, encoding="utf-8-sig", dtype=str)`` reads every cell as text (so
-    YOU decide how to convert it) and copes with Excel's invisible BOM. Numbers may contain
-    commas ("1,200,000"): remove them, then use ``pd.to_numeric(..., errors="coerce")``, which
-    turns anything that isn't a number into ``NaN`` so you can find the bad row.
     """
-    raise NotImplementedError("Task 2: implement load_budget")
+    df = _read_csv(path, BUDGET_COLUMNS)
+    for column in ("year", "recurrent", "capital", "total"):
+        df[column] = _to_numbers(df[column], whole=True)
+
+    for column in ("recurrent", "capital", "total"):
+        if (df[column] < 0).any():
+            raise DataValidationError(f"{path.name}: {column} has a negative amount")
+    if (df["total"] <= 0).any():
+        raise DataValidationError(f"{path.name}: every total must be greater than zero")
+
+    wrong_total = df["total"] != df["recurrent"] + df["capital"]
+    if wrong_total.any():
+        row = df[wrong_total].iloc[0]
+        raise DataValidationError(
+            f"{path.name}: total for {row['ministry']} ({row['year']}) is not recurrent + capital"
+        )
+
+    repeated = df.duplicated(subset=["year", "ministry"])
+    if repeated.any():
+        row = df[repeated].iloc[0]
+        raise DataValidationError(
+            f"{path.name}: duplicate row for {row['ministry']} in {row['year']}"
+        )
+
+    return df
 
 
 def load_year_facts(path: Path) -> pd.DataFrame:
@@ -56,4 +69,49 @@ def load_year_facts(path: Path) -> pd.DataFrame:
     column, a value that isn't a number, a ``cpi_avg`` that isn't above zero ("cpi"), or a
     repeated year ("duplicate").
     """
-    raise NotImplementedError("Task 2: implement load_year_facts")
+    df = _read_csv(path, YEAR_FACTS_COLUMNS)
+    df["year"] = _to_numbers(df["year"], whole=True)
+    df["cpi_avg"] = _to_numbers(df["cpi_avg"], whole=False)
+    df["total_budget"] = _to_numbers(df["total_budget"], whole=True)
+
+    if (df["cpi_avg"] <= 0).any():
+        raise DataValidationError(f"{path.name}: every cpi_avg must be above zero")
+    if df.duplicated(subset=["year"]).any():
+        raise DataValidationError(f"{path.name}: duplicate year")
+    return df
+
+
+def _read_csv(path: Path, columns: tuple[str, ...]) -> pd.DataFrame:
+    """Read ``path`` as text, check it has ``columns`` and at least one row, and tidy the text."""
+    if not path.is_file():
+        raise DataValidationError(f"File not found: {path}")
+
+    df = pd.read_csv(path, encoding="utf-8-sig", dtype=str)
+
+    missing = [column for column in columns if column not in df.columns]
+    if missing:
+        raise DataValidationError(f"{path.name}: missing column(s): {', '.join(missing)}")
+    if df.empty:
+        raise DataValidationError(f"{path.name} has no rows")
+
+    df = df[list(columns)].copy()  # only the expected columns, in the expected order
+    for column in columns:
+        df[column] = df[column].str.strip()  # remove spaces at both ends of every cell
+    return df
+
+
+def _to_numbers(values: pd.Series, *, whole: bool) -> pd.Series:
+    """Turn a column of text into numbers, or say exactly which cell isn't one."""
+    numbers = pd.to_numeric(values.str.replace(",", ""), errors="coerce")
+
+    bad = numbers.isna()
+    if whole:
+        bad = bad | (numbers % 1 != 0)  # amounts are whole naira, so 250.5 is a mistake
+    if bad.any():
+        position = int(bad.to_numpy().argmax())  # where the first bad cell is
+        kind = "a whole number" if whole else "a number"
+        raise DataValidationError(
+            f"{values.name}: {values.iloc[position]!r} is not {kind} "
+            f"(row {position + 2} of the file)"
+        )
+    return numbers.astype("int64") if whole else numbers.astype("float64")
