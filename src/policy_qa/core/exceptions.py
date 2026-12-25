@@ -14,8 +14,13 @@ class DocumentLoadError(PolicyQAError):
     """A document could not be loaded: the file is missing, unreadable or empty."""
 
 
+class DataValidationError(PolicyQAError):
+    """A data file (such as a budget CSV) is missing, malformed or fails a consistency check."""
+
+
 class QueryError(PolicyQAError, ValueError):
-    """A search request is invalid: the query has no words, or ``k`` is below 1.
+    """A request doesn't match the data or is invalid: a search query with no words, ``k`` below 1,
+    or a year or ministry that isn't in the budget data.
 
     It is also a ``ValueError``, because a bad argument value is exactly what it describes.
     """

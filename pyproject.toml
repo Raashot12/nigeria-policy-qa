@@ -8,6 +8,8 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "matplotlib>=3.11.2",
+    "pandas>=3.1.2",
     "pydantic-settings>=2.16.3",
     "typer>=0.29.3",
 ]
@@ -22,7 +24,11 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "import-linter>=2.17",
+    "ipykernel>=7.4.0",
+    "jupyter>=1.1.1",
     "mypy>=2.4.1",
+    "pandas-stubs>=3.1.2.261202",
+    "pdfplumber>=0.11.11",
     "pre-commit>=4.7.0",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
@@ -35,7 +41,8 @@ dev = [
 line-length = 100
 src = ["src", "tests"]
 # Design docs contain shorthand Python snippets that are illustrative, not runnable code.
-extend-exclude = ["docs"]
+# Notebooks hold the story, not the logic (all logic lives in policy_qa and is linted there).
+extend-exclude = ["docs", "notebooks"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM", "N"]
