@@ -104,7 +104,13 @@ Rules:
   `ministry` therefore means "ministry or equivalent spending head (MDA group)".
 - **Not rows:** Service-Wide Votes, statutory transfers, debt service, and any other line that isn't an
   MDA head.
-- **Which rows:** the ~20 largest by 2026 total, then the same heads for 2024 and 2025.
+- **Which rows (owner decision, 2026-12-26):** 15 **sector ministries**, the same for every year:
+  Education, Health, Defence, Police, Interior, Works, Agriculture, Power, Water Resources, Housing,
+  Transport, Humanitarian Affairs, Youth, Justice, Environment. **Finance and Budget are excluded**:
+  their printed heads mostly hold government-wide money (Finance includes the Debt Management Office's
+  debt service, about 15.8 trillion naira in 2026; Budget includes the Service Wide Vote, whose printed
+  2025 figures exceed the Budget head's own total). The notebook and chart titles say "15 sector
+  ministries", never "all ministries".
 - **Renamed, merged or split ministries:** a pure **rename** (same body, new name) shares one `ministry`
   value across years. A **merge or split** is *not* combined: each source line stays its own row under its
   own name, so a body that did not exist in a year has **no row** for that year (never a zero, never a
