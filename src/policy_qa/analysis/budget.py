@@ -1,17 +1,12 @@
 """Answer questions about the budget: who gets the most, what changed, and what it's really worth.
 
-YOUR TASK (Stage 2, Task 4): implement ``top_n``, ``change_between`` and ``to_real_terms`` until
-every test in ``tests/unit/analysis/test_budget.py`` passes. Run them with:
-
-    uv run pytest tests/unit/analysis/test_budget.py -v
-
 Every function takes a DataFrame and returns a NEW DataFrame. None of them prints anything or
 changes the DataFrame it was given.
 """
 
 import pandas as pd
 
-from policy_qa.core.exceptions import DataValidationError, QueryError  # noqa: F401  (you will need them)
+from policy_qa.core.exceptions import DataValidationError, QueryError
 
 
 def top_n(df: pd.DataFrame, year: int, n: int = 10, *, column: str = "total") -> pd.DataFrame:
@@ -21,7 +16,12 @@ def top_n(df: pd.DataFrame, year: int, n: int = 10, *, column: str = "total") ->
     Raises ``QueryError`` if ``year`` isn't in the data (the message names the year and lists the
     years that are), or if ``n`` is less than 1.
     """
-    raise NotImplementedError("Task 4: implement top_n")
+    _check_year(df, year)
+    if n < 1:
+        raise QueryError(f"n must be at least 1, got {n}")
+
+    rows = df[df["year"] == year]
+    return rows.sort_values(column, ascending=False).head(n).reset_index(drop=True)
 
 
 def change_between(
@@ -36,7 +36,22 @@ def change_between(
 
     Raises ``QueryError`` for a year that isn't in the data, or if ``from_year == to_year``.
     """
-    raise NotImplementedError("Task 4: implement change_between")
+    _check_year(df, from_year)
+    _check_year(df, to_year)
+    if from_year == to_year:
+        raise QueryError(f"pick two different years (both were {from_year})")
+
+    before = df[df["year"] == from_year][["ministry", column]]
+    after = df[df["year"] == to_year][["ministry", column]]
+    before = before.rename(columns={column: "from_value"})
+    after = after.rename(columns={column: "to_value"})
+
+    result = before.merge(after, on="ministry")
+    result["change"] = result["to_value"] - result["from_value"]
+    result["pct_change"] = result["change"] / result["from_value"] * 100
+
+    result = result.sort_values(["pct_change", "ministry"], ascending=[False, True])
+    return result.reset_index(drop=True)
 
 
 def to_real_terms(df: pd.DataFrame, facts: pd.DataFrame, base_year: int = 2024) -> pd.DataFrame:
@@ -47,4 +62,24 @@ def to_real_terms(df: pd.DataFrame, facts: pd.DataFrame, base_year: int = 2024) 
     ``load_year_facts``). Raises ``DataValidationError`` (mentioning "cpi") if a year in ``df`` or
     the ``base_year`` has no ``cpi_avg`` in ``facts``.
     """
-    raise NotImplementedError("Task 4: implement to_real_terms")
+    cpi = dict(zip(facts["year"], facts["cpi_avg"], strict=True))
+    if base_year not in cpi:
+        raise DataValidationError(f"no cpi_avg for the base year {base_year}")
+    missing = sorted(set(df["year"]) - set(cpi))
+    if missing:
+        years = ", ".join(str(y) for y in missing)
+        raise DataValidationError(f"no cpi_avg for {years}")
+
+    result = df.copy()
+    factor = cpi[base_year] / result["year"].map(cpi)
+    for col in ("recurrent", "capital", "total"):
+        result[f"{col}_real"] = result[col] * factor
+    return result
+
+
+def _check_year(df: pd.DataFrame, year: int) -> None:
+    """Raise ``QueryError`` if ``year`` has no rows, naming the years that do."""
+    years = sorted(df["year"].unique())
+    if year not in years:
+        available = ", ".join(str(y) for y in years)
+        raise QueryError(f"no data for {year} (available: {available})")
