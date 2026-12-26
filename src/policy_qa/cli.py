@@ -7,17 +7,26 @@ import textwrap
 from pathlib import Path
 from typing import Annotated
 
+import pandas as pd
 import typer
 from pydantic import ValidationError
 
 from policy_qa import pipeline
+from policy_qa.analysis.budget import change_between, to_real_terms, top_n
 from policy_qa.config import get_settings
 from policy_qa.core.exceptions import PolicyQAError
 from policy_qa.logging_setup import configure_logging
 
 app = typer.Typer(help="Policy & Budget Q&A Assistant")
+budget_app = typer.Typer(help="Explore the 2024-2026 federal budget by ministry.")
+app.add_typer(budget_app, name="budget")
 
 FileArg = Annotated[Path, typer.Argument(help="Path to a .txt document.")]
+RealOpt = Annotated[
+    bool, typer.Option("--real", help="Remove inflation: show amounts in 2024 prices.")
+]
+
+BILLION = 1_000_000_000
 
 
 @app.callback()
@@ -83,3 +92,56 @@ def search(
         typer.echo(f"#{rank} [{hit.chunk.chunk_id}] score={hit.score:.2f} ({hit.explanation})")
         typer.echo(textwrap.indent(hit.chunk.text, "    "))
         typer.echo("")
+
+
+# --- budget ---------------------------------------------------------------------------------
+
+
+@budget_app.command("top")
+def budget_top(
+    year: Annotated[int, typer.Option(help="Budget year, e.g. 2026.")],
+    n: Annotated[int, typer.Option("--n", min=1, help="How many ministries to list.")] = 10,
+    real: RealOpt = False,
+) -> None:
+    """List the ministries with the largest budgets in YEAR."""
+    column = "total_real" if real else "total"
+    try:
+        rows = top_n(_budget(real), year, n, column=column)
+    except PolicyQAError as error:
+        raise _fail(error) from error
+
+    typer.echo(f"Top {len(rows)} ministries, {year} ({_units(real)})")
+    for rank, row in enumerate(rows.to_dict("records"), start=1):
+        amount = row[column] / BILLION
+        typer.echo(f"{rank:>3}. {row['ministry']:<45} {amount:>10,.1f}")
+
+
+@budget_app.command("change")
+def budget_change(
+    from_year: Annotated[int, typer.Option("--from", help="The earlier year.")],
+    to_year: Annotated[int, typer.Option("--to", help="The later year.")],
+    real: RealOpt = False,
+) -> None:
+    """Show how each ministry's budget changed between two years, biggest rise first."""
+    column = "total_real" if real else "total"
+    try:
+        rows = change_between(_budget(real), from_year, to_year, column=column)
+    except PolicyQAError as error:
+        raise _fail(error) from error
+
+    typer.echo(f"Change {from_year} -> {to_year} ({_units(real)})")
+    for row in rows.to_dict("records"):
+        before, after = row["from_value"] / BILLION, row["to_value"] / BILLION
+        typer.echo(
+            f"{row['ministry']:<45} {before:>10,.1f} -> {after:>10,.1f} {row['pct_change']:+8.1f}%"
+        )
+
+
+def _budget(real: bool) -> pd.DataFrame:
+    """The curated budget, with the ``*_real`` columns added when ``real`` is true."""
+    budget, facts = pipeline.load_budget_data(get_settings().data_dir)
+    return to_real_terms(budget, facts) if real else budget
+
+
+def _units(real: bool) -> str:
+    return "billion naira, 2024 prices" if real else "billion naira"
