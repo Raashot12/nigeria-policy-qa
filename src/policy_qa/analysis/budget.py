@@ -80,26 +80,33 @@ def to_real_terms(df: pd.DataFrame, facts: pd.DataFrame, base_year: int = 2024) 
 def share_of_total(df: pd.DataFrame, year: int, facts: pd.DataFrame) -> pd.DataFrame:
     """What fraction of the whole federal budget did each ministry get in ``year``?
 
-    YOUR TASK (Stage 2, Task 5): write the tests first, then implement this.
-
     Returns columns ``ministry, total, share``, where ``share = total / total_budget`` for that
     year (from ``facts``), as a fraction (0.08 means 8%). Sorted by ``share``, largest first, with
     a fresh index. Raises ``QueryError`` if ``year`` isn't in ``df``, and ``DataValidationError``
     (mentioning "total_budget") if ``facts`` has no row for ``year``.
     """
-    raise NotImplementedError("Task 5: implement share_of_total")
+    _check_year(df, year)
+    budget = facts[facts["year"] == year]["total_budget"]
+    if budget.empty:
+        raise DataValidationError(f"no total_budget for {year}")
+
+    result = df[df["year"] == year][["ministry", "total"]].copy()
+    result["share"] = result["total"] / budget.item()
+    return result.sort_values("share", ascending=False).reset_index(drop=True)
 
 
 def capital_vs_recurrent(df: pd.DataFrame, year: int) -> pd.DataFrame:
     """How much of each ministry's money in ``year`` is for building things (capital)?
 
-    YOUR TASK (Stage 2, Task 5): write the tests first, then implement this.
-
     Returns columns ``ministry, recurrent, capital, capital_share``, where
     ``capital_share = capital / total``. Sorted by ``capital_share``, largest first, with a fresh
     index. Raises ``QueryError`` if ``year`` isn't in ``df``.
     """
-    raise NotImplementedError("Task 5: implement capital_vs_recurrent")
+    _check_year(df, year)
+    rows = df[df["year"] == year]
+    result = rows[["ministry", "recurrent", "capital"]].copy()
+    result["capital_share"] = rows["capital"] / rows["total"]
+    return result.sort_values("capital_share", ascending=False).reset_index(drop=True)
 
 
 def _check_year(df: pd.DataFrame, year: int) -> None:
