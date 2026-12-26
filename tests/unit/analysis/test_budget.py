@@ -1,8 +1,13 @@
-"""Spec tests for budget analysis (part 1). Together, they define "correct" for Stage 2, Task 4.
+"""Spec tests for budget analysis. Together, they define "correct" for Stage 2, Tasks 4 and 5.
 
 The fixtures load tests/fixtures/budget_sample.csv and year_facts_sample.csv; the known answers
 are listed under "Shared test data" in docs/plans/2026-12-25-stage-2-budget-explorer.md.
 """
+
+from pathlib import Path
+
+import pandas as pd
+import pytest
 
 from policy_qa.analysis.budget import (
     capital_vs_recurrent,
@@ -11,12 +16,6 @@ from policy_qa.analysis.budget import (
     to_real_terms,
     top_n,
 )
-from pathlib import Path
-
-import pandas as pd
-import pytest
-
-from policy_qa.analysis.budget import change_between, to_real_terms, top_n
 from policy_qa.core.exceptions import DataValidationError, QueryError
 from policy_qa.ingest.tabular import load_budget, load_year_facts
 
