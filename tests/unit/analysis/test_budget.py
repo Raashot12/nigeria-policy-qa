@@ -4,6 +4,13 @@ The fixtures load tests/fixtures/budget_sample.csv and year_facts_sample.csv; th
 are listed under "Shared test data" in docs/plans/2026-12-25-stage-2-budget-explorer.md.
 """
 
+from policy_qa.analysis.budget import (
+    capital_vs_recurrent,
+    change_between,
+    share_of_total,
+    to_real_terms,
+    top_n,
+)
 from pathlib import Path
 
 import pandas as pd
@@ -130,3 +137,41 @@ def test_missing_cpi_for_a_year(df: pd.DataFrame, facts: pd.DataFrame) -> None:
 def test_missing_cpi_for_the_base_year(df: pd.DataFrame, facts: pd.DataFrame) -> None:
     with pytest.raises(DataValidationError, match="cpi"):
         to_real_terms(df, facts, base_year=2023)
+
+
+# --- share_of_total -----------------------------------------------------------------------------
+
+
+def test_share_of_total(df: pd.DataFrame, facts: pd.DataFrame) -> None:
+    """2026: the whole budget is 5,000 bn, so Education's 400 bn is 0.08 (8%)."""
+    result = share_of_total(df, 2026, facts)
+    assert list(result.columns) == ["ministry", "total", "share"]
+    assert list(result["ministry"]) == ["Education", "Health", "Livestock"]
+    assert list(result["share"]) == pytest.approx([0.08, 0.06, 0.02])
+
+
+def test_share_of_total_unknown_year(df: pd.DataFrame, facts: pd.DataFrame) -> None:
+    with pytest.raises(QueryError, match="2023"):
+        share_of_total(df, 2023, facts)
+
+
+def test_share_of_total_needs_the_total_budget(df: pd.DataFrame, facts: pd.DataFrame) -> None:
+    with pytest.raises(DataValidationError, match="total_budget"):
+        share_of_total(df, 2026, facts[facts["year"] != 2026])
+
+
+# --- capital_vs_recurrent -----------------------------------------------------------------------
+
+
+def test_capital_vs_recurrent(df: pd.DataFrame) -> None:
+    """2026: Livestock spends 60 of its 100 bn on capital (0.6), Health 150 of 300 (0.5)."""
+    result = capital_vs_recurrent(df, 2026)
+    assert list(result.columns) == ["ministry", "recurrent", "capital", "capital_share"]
+    assert list(result["ministry"]) == ["Livestock", "Health", "Education"]
+    assert list(result["capital_share"]) == pytest.approx([0.6, 0.5, 0.375])
+    assert list(result.index) == [0, 1, 2]
+
+
+def test_capital_vs_recurrent_unknown_year(df: pd.DataFrame) -> None:
+    with pytest.raises(QueryError, match="2023"):
+        capital_vs_recurrent(df, 2023)
