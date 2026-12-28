@@ -154,21 +154,21 @@ uv run policy-qa budget change --from 2024 --to 2026 --real
 
 ```text
 Change 2024 -> 2026 (billion naira, 2024 prices)
-Transport                                          110.1 ->      326.9   +197.1%
-Agriculture                                        996.9 ->    2,554.2   +156.2%
-Works                                            1,026.7 ->    2,565.6   +149.9%
+Transport                                          110.1 ->      325.1   +195.4%
+Agriculture                                        996.9 ->    2,539.7   +154.8%
+Works                                            1,026.7 ->    2,551.1   +148.5%
 ...
-Education                                        1,589.4 ->    1,828.2    +15.0%
-Environment                                        110.9 ->      125.4    +13.1%
-Interior                                           471.7 ->      517.1     +9.6%
-Police                                             969.7 ->      953.8     -1.6%
-Housing                                            168.8 ->      103.8    -38.5%
+Education                                        1,589.4 ->    1,817.8    +14.4%
+Environment                                        110.9 ->      124.7    +12.5%
+Interior                                           471.7 ->      514.1     +9.0%
+Police                                             969.7 ->      948.4     -2.2%
+Housing                                            168.8 ->      103.2    -38.8%
 ```
 
 ### A raise on paper, a cut in reality
 
 Police got 37.7% more naira in 2026 than in 2024. But prices rose by about 40% over the same
-two years, so in 2024 prices its budget actually **fell by 1.6%**.
+two years, so in 2024 prices its budget actually **fell by 2.2%**.
 
 | On paper | In 2024 prices |
 |---|---|

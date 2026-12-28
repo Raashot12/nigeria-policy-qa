@@ -21,7 +21,7 @@ The hardest part was the small details around the code, not the code itself. In 
 
 ## What the real budget data taught me
 
-The numbers on paper don't tell the whole story. Many ministries' budgets grew a lot from 2024 to 2026, but prices also went up by about 40%, so some "raises" were really cuts. Police went from +37.7% to −1.6%, and Housing's cut got much deeper. I was also surprised that all 15 sector ministries together get only about 31% of the whole budget. And the approved 2026 budget (68.3 trillion naira) was about 10 trillion more than the president proposed in his speech. The real documents weren't clean either: the 2026 Act had conflicting figures for Police, Education and Health, and we had to decide which page to trust and write down why.
+The numbers on paper don't tell the whole story. Many ministries' budgets grew a lot from 2024 to 2026, but prices also went up by about 40%, so some "raises" were really cuts. Police went from +37.7% to −2.2%, and Housing's cut got much deeper. I was also surprised that all 15 sector ministries together get only about 31% of the whole budget. And the approved 2026 budget (68.3 trillion naira) was about 10 trillion more than the president proposed in his speech. The real documents weren't clean either: the 2026 Act had conflicting figures for Police, Education and Health, and we had to decide which page to trust and write down why.
 
 ## One thing I would do differently
 

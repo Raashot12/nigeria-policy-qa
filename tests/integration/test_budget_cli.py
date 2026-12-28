@@ -100,6 +100,15 @@ def test_missing_curated_file(data_dir: Path) -> None:
     assert "Traceback" not in result.output
 
 
+def test_unreadable_curated_file(data_dir: Path) -> None:
+    """A broken CSV (here: empty) gives one clear error line and exit code 1, not a traceback."""
+    (data_dir / "curated" / BUDGET_FILE).write_bytes(b"")
+    result = runner.invoke(app, ["budget", "top", "--year", "2026"])
+    assert result.exit_code == 1
+    assert result.output.startswith("Error:")
+    assert "Traceback" not in result.output
+
+
 @pytest.mark.parametrize(
     "args",
     [

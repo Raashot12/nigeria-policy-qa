@@ -86,7 +86,7 @@ def _read_csv(path: Path, columns: tuple[str, ...]) -> pd.DataFrame:
     if not path.is_file():
         raise DataValidationError(f"File not found: {path}")
 
-    df = pd.read_csv(path, encoding="utf-8-sig", dtype=str)
+    df = _read_text_table(path)
 
     missing = [column for column in columns if column not in df.columns]
     if missing:
@@ -98,6 +98,30 @@ def _read_csv(path: Path, columns: tuple[str, ...]) -> pd.DataFrame:
     for column in columns:
         df[column] = df[column].str.strip()  # remove spaces at both ends of every cell
     return df
+
+
+def _read_text_table(path: Path) -> pd.DataFrame:
+    """Read every cell as text. UTF-8 first (with or without Excel's BOM), then cp1252, which is
+    what Excel's default "CSV (Comma delimited)" writes. Reading problems become a
+    ``DataValidationError``, so the CLI prints one clear line instead of a traceback."""
+    try:
+        try:
+            return pd.read_csv(path, encoding="utf-8-sig", dtype=str)
+        except UnicodeDecodeError:
+            return pd.read_csv(path, encoding="cp1252", dtype=str)
+    except pd.errors.EmptyDataError:
+        raise DataValidationError(f"{path.name} is empty") from None
+    except pd.errors.ParserError as error:
+        raise DataValidationError(
+            f"{path.name} is not a valid CSV ({error}). "
+            'If an amount has commas, put it in quotes: "1,200,000".'
+        ) from None
+    except UnicodeDecodeError:
+        raise DataValidationError(f"{path.name} is not UTF-8 or cp1252 text") from None
+    except OSError as error:
+        raise DataValidationError(
+            f"could not read {path.name} ({error}). Is it open in another program?"
+        ) from None
 
 
 def _to_numbers(values: pd.Series, *, whole: bool) -> pd.Series:

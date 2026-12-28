@@ -160,3 +160,42 @@ def test_year_facts_rejects_a_repeated_year(tmp_path: Path) -> None:
     )
     with pytest.raises(DataValidationError, match="duplicate"):
         load_year_facts(p)
+
+
+# --- files Windows and Excel produce (final review) ---------------------------------------------
+
+
+def test_file_that_cannot_be_opened(budget_csv_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A CSV that is open in Excel is locked on Windows: say so instead of crashing."""
+
+    def locked(*args: object, **kwargs: object) -> None:
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr("policy_qa.ingest.tabular.pd.read_csv", locked)
+    with pytest.raises(DataValidationError, match="could not read"):
+        load_budget(budget_csv_path)
+
+
+def test_unquoted_thousands_separators(tmp_path: Path) -> None:
+    """1,200,000 without quotes splits into extra columns: refuse it with a clear message."""
+    p = write_csv(
+        tmp_path, HEADER, GOOD_ROW, "2026,Health,Federal Ministry of Health,1,000,0,1,000,t"
+    )
+    with pytest.raises(DataValidationError, match="not a valid CSV"):
+        load_budget(p)
+
+
+def test_excel_ansi_save_is_accepted(tmp_path: Path) -> None:
+    """Excel's default "CSV (Comma delimited)" is cp1252, so a curly apostrophe isn't UTF-8."""
+    p = tmp_path / "budget.csv"
+    row = "2026,Women\u2019s Affairs,Federal Ministry of Women\u2019s Affairs,250,150,400,test-2026"
+    p.write_bytes(f"{HEADER}\n{row}\n".encode("cp1252"))
+    df = load_budget(p)
+    assert df["ministry"].item() == "Women\u2019s Affairs"
+
+
+def test_zero_byte_file(tmp_path: Path) -> None:
+    p = tmp_path / "budget.csv"
+    p.write_bytes(b"")
+    with pytest.raises(DataValidationError, match="empty"):
+        load_budget(p)
