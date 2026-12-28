@@ -30,7 +30,7 @@ def top_n_bar(df: pd.DataFrame, year: int, n: int = 10, *, real: bool = False) -
     ax.barh(rows["ministry"], rows[column] / BILLION)
     ax.set_xlim(left=0)
     ax.set_xlabel(_amount_label(real))
-    ax.set_title(f"Largest ministry budgets, {year}")
+    ax.set_title(f"Largest budgets among the 15 sector ministries, {year}")
     return fig
 
 

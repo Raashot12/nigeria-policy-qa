@@ -43,6 +43,7 @@ def test_top_n_bar(df: pd.DataFrame) -> None:
     assert ax.get_xlim()[0] == 0
     assert ax.get_xlabel() == "billion naira"
     assert "2026" in ax.get_title()
+    assert "15 sector ministries" in ax.get_title()  # design 6.2: Finance is left out
 
 
 def test_top_n_bar_real(real_df: pd.DataFrame) -> None:
