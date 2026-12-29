@@ -47,7 +47,8 @@ which let me spend my time understanding the ideas instead of fighting the edito
 
 The new method didn't win straight away. With 150-word passages, my Stage 1 keyword search beat
 semantic search (0.82 vs 0.68). Shorter passages of 80 words fixed that on the dev questions, but
-on the 11 kept-back test questions both methods scored only 0.64. The improvement was partly
+on the 11 kept-back test questions semantic search scored only 0.73 and keyword 0.64. The
+improvement was partly
 fitted to the dev questions. The answer key needed checking too: some documents repeat a fact on
 two pages, and at first only one was accepted, which made the scores look worse (0.55) than they
 were. Search also mixes up years: asked about the 2025 security budget, it

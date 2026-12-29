@@ -164,15 +164,21 @@ the corrected numbers.
 | semantic, original key | 0.82 | 0.49 | 0.55 | 0.29 |
 | semantic, corrected key | 0.82 | **0.54** | **0.64** | **0.32** |
 
-**q21 is a judgement call, left to the owner.** It asks for the expected daily oil output for
-2025. The key expects the 2025-2027 MTEF (page 34), but semantic search's first result, the
-2026-2028 MTEF page 34, also says "down from the 2025 projection of 2.12mbpd": the right figure for
-the right year, in the following year's document. Counting it as right would give semantic search
-0.73 recall@5 on test.
+**q21: the owner decided to accept both documents.** It asks for the expected daily oil output
+for 2025. The key expected only the 2025-2027 MTEF (page 34), but semantic search's first result,
+the 2026-2028 MTEF page 34, says "down from the 2025 projection of 2.12mbpd": the right figure for
+the right year, in the following year's document. The golden set can now list such places
+(`"also": [{"doc_id": ..., "pages": [...]}]`), and q21 accepts both.
+
+| Retriever, with q21 accepting both | test recall@5 | test MRR |
+|---|---|---|
+| keyword | 0.64 | 0.38 |
+| semantic | **0.73** | **0.40** |
 
 What changes in the conclusions:
-- On the kept-back questions both methods still score the same recall@5 (0.64), and both remain
-  well below dev. The main lesson stands: the dev numbers flattered the system.
+- On the kept-back questions semantic search is now slightly ahead (0.73 vs 0.64 recall@5, one
+  question), and both remain well below dev. The main lesson stands: the dev numbers flattered
+  the system.
 - **The evidence for the year problem is thinner than section 3 said.** Only q06 is a clear case
   (the 2026 speech has no 2025 security figure). Section 5's year/no-year split used the original
   key, but none of the three corrected questions names a year, so its year-question numbers are

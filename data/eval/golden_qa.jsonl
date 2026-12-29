@@ -18,7 +18,7 @@
 {"id": "q18", "question": "What headline inflation rate is projected for 2026?", "doc_id": "mtef_fsp_2026_2028", "pages": [38], "evidence": "projected to average 16.5% in 2026", "split": "test"}
 {"id": "q19", "question": "How much crude oil was the country producing daily in early 2025?", "doc_id": "mtef_fsp_2026_2028", "pages": [14], "evidence": "1.47 million barrels per day", "split": "dev"}
 {"id": "q20", "question": "What crude oil benchmark price was proposed for 2025?", "doc_id": "mtef_fsp_2025_2027", "pages": [32], "evidence": "US$75 per barrel", "split": "dev"}
-{"id": "q21", "question": "Expected daily oil output for 2025", "doc_id": "mtef_fsp_2025_2027", "pages": [34], "evidence": "2.12 million barrels per day in 2025", "split": "test"}
+{"id": "q21", "question": "Expected daily oil output for 2025", "doc_id": "mtef_fsp_2025_2027", "pages": [34], "evidence": "2.12 million barrels per day in 2025", "split": "test", "also": [{"doc_id": "mtef_fsp_2026_2028", "pages": [34]}]}
 {"id": "q22", "question": "How large is the budget deficit projected for 2025?", "doc_id": "mtef_fsp_2025_2027", "pages": [40], "evidence": "N13.08 trillion in 2025", "split": "dev"}
 {"id": "q23", "question": "How will the new minimum wage change the government's salary bill?", "doc_id": "mtef_fsp_2025_2027", "pages": [51], "evidence": "updated National Minimum Wage", "split": "dev"}
 {"id": "q24", "question": "What was the federal government's deficit in 2023?", "doc_id": "mtef_fsp_2025_2027", "pages": [19], "evidence": "deficit of N9.66 trillion in 2023", "split": "test"}

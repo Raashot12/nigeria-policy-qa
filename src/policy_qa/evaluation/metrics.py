@@ -17,8 +17,10 @@ from policy_qa.evaluation.dataset import GoldenQuestion
 
 
 def is_correct(hit: SearchHit, question: GoldenQuestion) -> bool:
-    """A hit is right when it comes from the expected document AND one of the expected pages."""
-    return hit.chunk.doc_id == question.doc_id and hit.chunk.page in question.pages
+    """A hit is right when it comes from the expected document AND one of the expected pages,
+    or from one of the other places the question accepts (``question.also``)."""
+    places = ((question.doc_id, question.pages), *question.also)
+    return any(hit.chunk.doc_id == doc_id and hit.chunk.page in pages for doc_id, pages in places)
 
 
 def first_correct_rank(hits: Sequence[SearchHit], question: GoldenQuestion) -> int | None:

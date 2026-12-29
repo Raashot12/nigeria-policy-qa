@@ -1,7 +1,9 @@
 """Read the golden question set (``data/eval/golden_qa.jsonl``) and check every entry.
 
 Each line is one question with the document and page(s) where its answer is, plus a short
-``evidence`` quote from that page so anyone can check the entry. ``split`` says whether the
+``evidence`` quote from that page so anyone can check the entry. An optional ``also`` lists other
+places that state the same answer, for example
+``"also": [{"doc_id": "mtef_fsp_2026_2028", "pages": [34]}]``. ``split`` says whether the
 question is used while improving the system (``dev``) or kept back for one final check (``test``).
 """
 
@@ -28,6 +30,7 @@ class GoldenQuestion:
     pages: tuple[int, ...]
     evidence: str
     split: Split
+    also: tuple[tuple[str, tuple[int, ...]], ...] = ()  # other (doc_id, pages) with the answer
 
 
 def load_golden(path: Path, sources: Sequence[SourceEntry]) -> list[GoldenQuestion]:
@@ -71,16 +74,15 @@ def _question(line: str, page_counts: dict[str, int], where: str) -> GoldenQuest
         raise DataValidationError(f"{where}: the question is empty")
 
     doc_id = entry["doc_id"]
-    if doc_id not in page_counts:
-        raise DataValidationError(f"{where}: unknown doc_id {doc_id}")
-    pages = entry["pages"]
-    if not pages or not all(type(page) is int for page in pages):
-        raise DataValidationError(f"{where}: pages must be a non-empty list of whole numbers")
-    for page in pages:
-        if not 1 <= page <= page_counts[doc_id]:
-            raise DataValidationError(
-                f"{where}: page {page} is outside {doc_id} ({page_counts[doc_id]} pages)"
-            )
+    pages = _pages(entry["pages"], doc_id, page_counts, where)
+    also_entries = entry.get("also", [])
+    if not isinstance(also_entries, list) or not all(
+        isinstance(a, dict) and "doc_id" in a and "pages" in a for a in also_entries
+    ):
+        raise DataValidationError(f"{where}: also must be a list of {{doc_id, pages}} objects")
+    also = tuple(
+        (a["doc_id"], _pages(a["pages"], a["doc_id"], page_counts, where)) for a in also_entries
+    )
     if entry["split"] not in ("dev", "test"):
         raise DataValidationError(f"{where}: split must be dev or test, not {entry['split']!r}")
 
@@ -88,7 +90,22 @@ def _question(line: str, page_counts: dict[str, int], where: str) -> GoldenQuest
         id=str(entry["id"]),
         question=str(entry["question"]),
         doc_id=doc_id,
-        pages=tuple(pages),
+        pages=pages,
         evidence=str(entry["evidence"]),
         split=cast(Split, entry["split"]),
+        also=also,
     )
+
+
+def _pages(pages: Any, doc_id: Any, page_counts: dict[str, int], where: str) -> tuple[int, ...]:
+    """Check a document id and its list of pages; return the pages as a tuple."""
+    if doc_id not in page_counts:
+        raise DataValidationError(f"{where}: unknown doc_id {doc_id}")
+    if not isinstance(pages, list) or not pages or not all(type(p) is int for p in pages):
+        raise DataValidationError(f"{where}: pages must be a non-empty list of whole numbers")
+    for page in pages:
+        if not 1 <= page <= page_counts[doc_id]:
+            raise DataValidationError(
+                f"{where}: page {page} is outside {doc_id} ({page_counts[doc_id]} pages)"
+            )
+    return tuple(pages)
