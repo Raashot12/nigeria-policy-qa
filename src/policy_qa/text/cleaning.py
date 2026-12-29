@@ -3,9 +3,16 @@
 import re
 from collections import Counter
 
+from policy_qa.core.models import Document, Page  # noqa: F401  (you will need them)
+
 # A non-blank line that appears this many times or more is a running header or footer
 # (for example "Source: ... Page 1 of 6" printed on every page of a PDF), not content.
 REPEATED_LINE_THRESHOLD = 3
+
+# Across a whole document (clean_pages), a line is a running header or footer when it is on at
+# least this many pages AND on at least this share of all the pages.
+HEADER_MIN_PAGES = 3
+HEADER_MIN_SHARE = 0.5
 
 
 def clean_text(text: str) -> str:
@@ -83,3 +90,22 @@ def _remove_repeated_lines(text: str) -> str:
             continue
         kept.append(line)
     return "\n".join(kept)
+
+
+def clean_pages(document: Document) -> Document:
+    """Return a cleaned copy of ``document``, page by page, keeping every page and its number.
+
+    Do these steps in this order:
+
+    1. Find the running headers and footers: a line (compared after ``.strip()``, and never a
+       blank line) that appears on at least ``HEADER_MIN_PAGES`` pages AND on at least
+       ``HEADER_MIN_SHARE`` (half) of all the pages. Count each line at most once per page.
+    2. Remove those lines from every page.
+    3. Run ``clean_text`` on what is left of each page.
+    4. Return a new ``Document`` with the same ``doc_id``, ``source`` and ``metadata``, the
+       cleaned pages (same numbers, same order, blank pages kept as ``""``), and
+       ``text = "\n\n".join(the cleaned page texts)``.
+
+    The input ``document`` is not changed.
+    """
+    raise NotImplementedError("YOUR TASK (Stage 3, Task 4): implement clean_pages")
