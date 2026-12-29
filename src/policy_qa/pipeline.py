@@ -12,6 +12,7 @@ The CLI (and, in Stage 4, the web app) call these functions instead of the build
 directly, so the order of steps is defined in exactly one place.
 """
 
+import hashlib
 import json
 import logging
 from dataclasses import asdict, dataclass
@@ -47,6 +48,10 @@ CHUNKS_FILE = "chunks.jsonl"
 MANIFEST_FILE = "manifest.json"
 
 Backend = Literal["semantic", "keyword"]
+
+# Bump when cleaning, chunking or the index files change, so every older index is out of date.
+INDEX_FORMAT = 1
+OUT_OF_DATE = "the index is out of date: run policy-qa index"
 
 
 @dataclass(frozen=True)
@@ -149,8 +154,14 @@ def build_index(settings: Settings) -> IndexSummary:
     chunks: list[Chunk] = []
     pages = 0
     for entry in sources:
+        path = settings.raw_corpus_dir / entry.filename
+        if path.is_file() and _sha256(path) != entry.sha256:
+            raise DataValidationError(
+                f"{entry.filename} does not match its checksum in sources.csv: "
+                "run scripts/fetch_corpus.py"
+            )
         loader = PdfLoader() if entry.format == "pdf" else HtmlLoader()
-        document = clean_pages(loader.load(settings.raw_corpus_dir / entry.filename))
+        document = clean_pages(loader.load(path))
         pages += len(document.pages)
         chunks += chunk_document(
             document,
@@ -175,20 +186,31 @@ def load_index(settings: Settings) -> LoadedIndex:
     """Load the saved index, refusing one that is missing or no longer matches the library.
 
     Raises ``DataValidationError("no index yet: run policy-qa index")`` when there is no index,
-    and ``DataValidationError("the index is out of date: run policy-qa index")`` when the model,
-    a chunk setting or a document's recorded checksum has changed since it was built.
+    and ``DataValidationError("the index is out of date: run policy-qa index")`` when:
+    - the model, a chunk setting, the passage headers or the index format changed;
+    - ``sources.csv`` records a different checksum, or a document on disk no longer matches it
+      (a document that isn't on disk is not checked: the index can be searched without them);
+    - the index files are damaged or don't match each other.
     """
     index_dir = settings.index_dir
     manifest_path = index_dir / MANIFEST_FILE
     if not manifest_path.is_file():
         raise DataValidationError("no index yet: run policy-qa index")
     sources = load_sources(settings.corpus_dir / SOURCES_FILE)
-    if json.loads(manifest_path.read_text(encoding="utf-8")) != _manifest(settings, sources):
-        raise DataValidationError("the index is out of date: run policy-qa index")
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        lines = (index_dir / CHUNKS_FILE).read_text(encoding="utf-8").splitlines()
+        chunks = tuple(Chunk(**json.loads(line)) for line in lines if line)
+        store = NumpyVectorStore.load(index_dir)
+    except (OSError, ValueError, TypeError, DataValidationError):
+        raise DataValidationError(OUT_OF_DATE) from None
+    if manifest != _manifest(settings, sources) or store.ids != tuple(c.chunk_id for c in chunks):
+        raise DataValidationError(OUT_OF_DATE)
+    for entry in sources:
+        path = settings.raw_corpus_dir / entry.filename
+        if path.is_file() and _sha256(path) != entry.sha256:
+            raise DataValidationError(OUT_OF_DATE)
 
-    lines = (index_dir / CHUNKS_FILE).read_text(encoding="utf-8").splitlines()
-    chunks = tuple(Chunk(**json.loads(line)) for line in lines if line)
-    store = NumpyVectorStore.load(index_dir)
     return LoadedIndex(
         chunks=chunks,
         semantic=SemanticRetriever.from_index(make_embedder(settings), store, chunks),
@@ -213,10 +235,18 @@ def find(question: str, k: int, backend: Backend, settings: Settings) -> list[Se
 
 def _manifest(settings: Settings, sources: list[SourceEntry]) -> dict[str, Any]:
     """What an index depends on: if any of it changes, the index must be built again."""
-    return {
+    manifest: dict[str, Any] = {
+        "index_format": INDEX_FORMAT,
         "embedding_model": settings.embedding_model,
         "chunk_max_words": settings.chunk_max_words,
         "chunk_overlap_sentences": settings.chunk_overlap_sentences,
         "passage_headers": settings.passage_headers,
         "documents": {entry.doc_id: entry.sha256 for entry in sources},
     }
+    if settings.passage_headers:  # the titles are embedded, so they are part of the index
+        manifest["titles"] = {entry.doc_id: entry.title for entry in sources}
+    return manifest
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()

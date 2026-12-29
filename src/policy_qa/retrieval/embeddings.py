@@ -11,6 +11,8 @@ from typing import Any
 import numpy as np
 import numpy.typing as npt
 
+from policy_qa.core.exceptions import ModelLoadError
+
 
 class SentenceTransformerEmbedder:
     """Turns texts into normalised vectors with a sentence-transformers model."""
@@ -43,4 +45,12 @@ def _load_model(model_name: str) -> Any:
             model_name, device="cpu", local_files_only=True
         )
     except OSError:  # not downloaded yet
+        pass
+    try:
         return sentence_transformers.SentenceTransformer(model_name, device="cpu")
+    except Exception as error:  # no internet, or no model with that name
+        raise ModelLoadError(
+            f"could not load the embedding model {model_name!r}. The first run downloads it "
+            f"(about 90 MB), so it needs the internet; also check POLICY_QA_EMBEDDING_MODEL. "
+            f"({type(error).__name__})"
+        ) from None

@@ -5,6 +5,7 @@ POLICY_QA_DATA_DIR at it, and swaps the real embedding model for FakeEmbedder, s
 downloaded.
 """
 
+import json
 import shutil
 from collections.abc import Iterator
 from pathlib import Path
@@ -184,3 +185,82 @@ def test_index_out_of_date_after_header_setting_change(
     monkeypatch.setenv("POLICY_QA_PASSAGE_HEADERS", "true")
     get_settings.cache_clear()
     assert "out of date" in find("schools")[1]
+
+
+# --- final review: the index must match the files actually on disk -----------------------------
+
+
+def test_index_refuses_a_file_that_does_not_match_its_checksum(
+    data_dir: Path, image_only_pdf_path: Path
+) -> None:
+    shutil.copy(image_only_pdf_path, data_dir / "raw" / "corpus" / "sample_report.pdf")
+    result = runner.invoke(app, ["index"])
+    assert result.exit_code == 1
+    assert result.output.splitlines()[-1] == (
+        "Error: sample_report.pdf does not match its checksum in sources.csv: "
+        "run scripts/fetch_corpus.py"
+    )
+
+
+def test_index_out_of_date_after_a_file_is_replaced(data_dir: Path) -> None:
+    """Review Focus 2: the file itself changed, while sources.csv stayed the same."""
+    index_ok()
+    (data_dir / "raw" / "corpus" / "sample_speech.html").write_text(
+        "<p>A different speech.</p>", encoding="utf-8"
+    )
+    code, output = find("schools")
+    assert code == 1 and "out of date" in output
+
+
+def test_index_out_of_date_after_a_title_change_with_headers(
+    data_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With passage headers on, the titles are embedded, so changing one changes the index."""
+    monkeypatch.setenv("POLICY_QA_PASSAGE_HEADERS", "true")
+    get_settings.cache_clear()
+    index_ok()
+    sources = data_dir / "corpus" / "sources.csv"
+    sources.write_text(
+        sources.read_text(encoding="utf-8").replace("Sample budget report", "Renamed report"),
+        encoding="utf-8",
+    )
+    assert "out of date" in find("schools")[1]
+
+
+def test_index_without_its_files_still_works(data_dir: Path) -> None:
+    """A copy of the index can be searched without the documents (as the Stage 4 app will)."""
+    index_ok()
+    shutil.rmtree(data_dir / "raw" / "corpus")
+    assert find("hospitals new equipment")[0] == 0
+
+
+@pytest.mark.parametrize("damage", ["delete chunks", "corrupt manifest", "drop a vector"])
+def test_damaged_index_is_out_of_date_not_a_traceback(data_dir: Path, damage: str) -> None:
+    index_ok()
+    index_dir = data_dir / "index"
+    if damage == "delete chunks":
+        (index_dir / "chunks.jsonl").unlink()
+    elif damage == "corrupt manifest":
+        (index_dir / "manifest.json").write_text("{not json", encoding="utf-8")
+    else:
+        ids = json.loads((index_dir / "ids.json").read_text(encoding="utf-8"))
+        (index_dir / "ids.json").write_text(json.dumps(ids[:-1]), encoding="utf-8")
+    code, output = find("schools")
+    assert code == 1
+    assert output.strip() == "Error: the index is out of date: run policy-qa index"
+
+
+def test_model_that_cannot_load_is_an_error_not_a_traceback(
+    data_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from policy_qa.core.exceptions import ModelLoadError
+
+    index_ok()
+
+    class Broken(FakeEmbedder):
+        def embed(self, texts):  # type: ignore[no-untyped-def]
+            raise ModelLoadError("could not load the embedding model 'x'")
+
+    monkeypatch.setattr(pipeline, "make_embedder", lambda settings: Broken())
+    code, output = find("schools")
+    assert code == 1 and output.startswith("Error: could not load the embedding model")
