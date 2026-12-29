@@ -46,6 +46,7 @@ HTML = """<!DOCTYPE html>
 <p>The budget sets aside \u20a63.5 trillion for \u201ccritical\u201d infrastructure \u2013
 roads and rail.</p>
 <p>Security spending rises to protect farmers.</p>
+<div class="news-detail-sidebar"><h3>Latest News</h3><ul><li>Minister visits Kano</li></ul></div>
 <script>var x = 1;</script>
 <footer>Copyright State House</footer>
 </body></html>
