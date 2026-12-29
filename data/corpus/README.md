@@ -34,3 +34,12 @@ search results show "web page" instead of a page number.
 - **2025 Appropriation Act Implementation Guideline:** a scanned document (text on 2 of 14 pages),
   refused under the text-only rule.
 - **"Budget at a glance" or an Explanatory Memorandum with prose, 2024–2026:** not found.
+
+## If a checksum fails
+
+`fetch_corpus.py` stops when a file differs from the one recorded. For a PDF that means a different
+document. A web page, though, can change around the speech (for example the site's "latest news"
+list), so a fresh download of `budget_signing_remarks_2025` or `budget_speech_2026` may fail the
+check even though the speech is the same. Open the page, confirm the speech text is unchanged, then
+blank that row's `sha256` and `pages` and run `fetch_corpus.py --record` again. Rebuild the index
+afterwards (`policy-qa index`).
