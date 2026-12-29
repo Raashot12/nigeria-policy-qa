@@ -85,3 +85,19 @@ def test_model_loads_from_the_local_copy_first(
     assert fake.loads[0]["local_files_only"] is True
     if not cached:
         assert not fake.loads[1].get("local_files_only")
+
+
+class UnreachableModule:
+    """sentence_transformers with no local copy and no internet."""
+
+    def SentenceTransformer(self, name: str, **options: Any) -> StandInModel:  # noqa: N802
+        raise OSError("We couldn't connect to 'https://huggingface.co'")
+
+
+def test_a_model_that_cannot_load_raises_a_clear_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    from policy_qa.core.exceptions import ModelLoadError, PolicyQAError
+
+    monkeypatch.setitem(__import__("sys").modules, "sentence_transformers", UnreachableModule())
+    with pytest.raises(ModelLoadError, match="could not load the embedding model 'some/model'"):
+        SentenceTransformerEmbedder("some/model").embed(["x"])
+    assert issubclass(ModelLoadError, PolicyQAError)

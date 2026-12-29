@@ -37,7 +37,9 @@ search results show "web page" instead of a page number.
 
 ## If a checksum fails
 
-`fetch_corpus.py` stops when a file differs from the one recorded. For a PDF that means a different
+`fetch_corpus.py` reports `FAIL` for a file that differs from the one recorded (and carries on with
+the others), and `policy-qa index` refuses to read such a file. A search on an index built from an
+older copy says the index is out of date. For a PDF, a different checksum means a different
 document. A web page, though, can change around the speech (for example the site's "latest news"
 list), so a fresh download of `budget_signing_remarks_2025` or `budget_speech_2026` may fail the
 check even though the speech is the same. Open the page, confirm the speech text is unchanged, then

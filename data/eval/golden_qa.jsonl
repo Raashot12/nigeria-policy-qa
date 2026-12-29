@@ -1,4 +1,4 @@
-{"id": "q01", "question": "What name did the President give the 2024 budget?", "doc_id": "budget_speech_2024", "pages": [1, 2], "evidence": "Budget of Renewed Hope", "split": "dev"}
+{"id": "q01", "question": "What name did the President give the 2024 budget?", "doc_id": "budget_speech_2024", "pages": [1, 2, 3], "evidence": "Budget of Renewed Hope", "split": "dev"}
 {"id": "q02", "question": "How fast did the government expect the economy to grow in 2024?", "doc_id": "budget_speech_2024", "pages": [4], "evidence": "grow by a minimum of 3.76 percent", "split": "dev"}
 {"id": "q03", "question": "How big was the gap between spending and revenue planned for 2024?", "doc_id": "budget_speech_2024", "pages": [6], "evidence": "Budget deficit is projected at 9.18 trillion naira in 2024", "split": "test"}
 {"id": "q04", "question": "Loans to help students pay for university", "doc_id": "budget_speech_2024", "pages": [4], "evidence": "Student Loan Scheme", "split": "dev"}
@@ -29,5 +29,5 @@
 {"id": "q29", "question": "Can ministries start new building projects in the 2025 budget?", "doc_id": "budget_call_circular_2025", "pages": [9], "evidence": "new projects will not be admitted into the capital budget for 2025", "split": "dev"}
 {"id": "q30", "question": "What share of 2025 spending goes to capital projects?", "doc_id": "budget_call_circular_2025", "pages": [6], "evidence": "representing 34.4% of total expenditure", "split": "test"}
 {"id": "q31", "question": "What happens to agencies that are not on the IPPIS payroll system?", "doc_id": "budget_call_circular_2025", "pages": [15], "evidence": "MDAs not yet on IPPIS WILL not be provided for", "split": "dev"}
-{"id": "q32", "question": "Making new roads and buildings able to cope with climate change", "doc_id": "budget_call_circular_2025", "pages": [22], "evidence": "Climate Smart Infrastructure", "split": "dev"}
-{"id": "q33", "question": "Rules for partnership deals between ministries and private companies", "doc_id": "budget_call_circular_2025", "pages": [16], "evidence": "Public Private Partnership (PPP) & Concession Arrangements", "split": "test"}
+{"id": "q32", "question": "Making new roads and buildings able to cope with climate change", "doc_id": "budget_call_circular_2025", "pages": [22, 36], "evidence": "Climate Smart Infrastructure", "split": "dev"}
+{"id": "q33", "question": "Rules for partnership deals between ministries and private companies", "doc_id": "budget_call_circular_2025", "pages": [16, 34], "evidence": "Public Private Partnership (PPP) & Concession Arrangements", "split": "test"}

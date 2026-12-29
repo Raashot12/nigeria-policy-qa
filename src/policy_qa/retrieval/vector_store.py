@@ -25,6 +25,11 @@ class NumpyVectorStore:
         self._matrix: npt.NDArray[np.float32] | None = None  # None until the first add
         self._ids: list[str] = []
 
+    @property
+    def ids(self) -> tuple[str, ...]:
+        """The stored ids, in the order they were added."""
+        return tuple(self._ids)
+
     def __len__(self) -> int:
         """How many vectors are stored."""
         return len(self._ids)
