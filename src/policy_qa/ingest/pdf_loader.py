@@ -2,10 +2,11 @@
 
 from pathlib import Path
 
-from pypdf import PdfReader  # noqa: F401  (you will need it)
+from pypdf import PdfReader
+from pypdf.errors import PdfReadError
 
-from policy_qa.core.exceptions import DocumentLoadError  # noqa: F401  (you will need it)
-from policy_qa.core.models import Document, Page  # noqa: F401  (you will need it)
+from policy_qa.core.exceptions import DocumentLoadError
+from policy_qa.core.models import Document, Page
 
 
 class PdfLoader:
@@ -33,4 +34,25 @@ class PdfLoader:
         - fewer than half of its pages have any non-space text
           ("... has no extractable text (scanned?)").
         """
-        raise NotImplementedError("YOUR TASK (Stage 3, Task 3): implement PdfLoader.load")
+        if not path.is_file():
+            raise DocumentLoadError(f"File not found: {path}")
+
+        try:
+            reader = PdfReader(path)
+            if reader.is_encrypted:
+                raise DocumentLoadError(f"{path.name} is encrypted")
+            texts = [page.extract_text() or "" for page in reader.pages]
+        except PdfReadError as error:
+            raise DocumentLoadError(f"could not read {path.name} ({error})") from None
+
+        pages_with_text = sum(1 for text in texts if text.strip())
+        if pages_with_text * 2 < len(texts):
+            raise DocumentLoadError(f"{path.name} has no extractable text (scanned?)")
+
+        pages = tuple(Page(number, text) for number, text in enumerate(texts, start=1))
+        return Document(
+            doc_id=path.stem,
+            source=str(path),
+            text="\n\n".join(texts),
+            pages=pages,
+        )
