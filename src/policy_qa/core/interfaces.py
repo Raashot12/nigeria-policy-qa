@@ -12,6 +12,9 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
+import numpy as np
+import numpy.typing as npt
+
 from policy_qa.core.models import Chunk, Document, SearchHit
 
 
@@ -37,4 +40,17 @@ class Retriever(Protocol):
 
     def search(self, query: str, k: int = 5) -> list[SearchHit]:
         """Return up to ``k`` hits, best first."""
+        ...
+
+
+@runtime_checkable
+class Embedder(Protocol):
+    """Turns texts into vectors ("embeddings") whose closeness reflects closeness in meaning.
+
+    ``embed`` returns a ``float32`` array of shape ``(len(texts), dim)``. Every row has length 1
+    (it is "normalised"), so the similarity of two texts is simply the dot product of their rows.
+    """
+
+    def embed(self, texts: Sequence[str]) -> npt.NDArray[np.float32]:
+        """Return one normalised vector per text, in the same order."""
         ...
