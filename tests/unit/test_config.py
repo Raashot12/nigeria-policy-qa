@@ -52,6 +52,7 @@ def test_search_settings_defaults() -> None:
     s = Settings(_env_file=None)  # type: ignore[call-arg]
     assert s.embedding_model == "sentence-transformers/all-MiniLM-L6-v2"
     assert (s.chunk_max_words, s.chunk_overlap_sentences) == (80, 1)
+    assert s.passage_headers is False
 
 
 @pytest.mark.parametrize(

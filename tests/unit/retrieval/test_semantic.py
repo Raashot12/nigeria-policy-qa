@@ -90,3 +90,32 @@ def test_chunks_and_store_are_exposed_for_saving(
 def test_from_index_gives_same_results(retriever: SemanticRetriever) -> None:
     rebuilt = SemanticRetriever.from_index(FakeEmbedder(), retriever.store, retriever.chunks)
     assert rebuilt.search("bridges", k=3) == retriever.search("bridges", k=3)
+
+
+def test_headers_are_embedded_with_each_passage() -> None:
+    """Two passages with the same words: the document title (with its year) tells them apart."""
+    text = "Security spending rises to protect farmers."
+    twins = [
+        Chunk("a:p1:c0", "a", text, 0, len(text), 1),
+        Chunk("b:p1:c0", "b", text, 0, len(text), 1),
+    ]
+    r = SemanticRetriever(FakeEmbedder())
+    r.index(twins, headers={"a": "2025 Budget", "b": "2026 Budget"})
+    assert [hit.chunk.doc_id for hit in r.search("2026 security spending", k=2)] == ["b", "a"]
+    assert [hit.chunk.doc_id for hit in r.search("2025 security spending", k=2)] == ["a", "b"]
+
+
+def test_headers_are_not_part_of_the_result_text() -> None:
+    text = "Hospitals will receive new equipment."
+    r = SemanticRetriever(FakeEmbedder())
+    r.index([Chunk("a:p3:c0", "a", text, 0, len(text), 3)], headers={"a": "2025 Budget"})
+    assert r.search("hospitals")[0].chunk.text == text
+
+
+def test_documents_without_a_header_are_embedded_as_they_are() -> None:
+    text = "Hospitals will receive new equipment."
+    chunk = Chunk("a:p3:c0", "a", text, 0, len(text), 3)
+    plain, other_header = SemanticRetriever(FakeEmbedder()), SemanticRetriever(FakeEmbedder())
+    plain.index([chunk])
+    other_header.index([chunk], headers={"other": "2025 Budget"})
+    assert other_header.search("hospitals")[0].score == plain.search("hospitals")[0].score
