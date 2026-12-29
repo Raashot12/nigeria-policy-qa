@@ -159,7 +159,7 @@ def make_corpus(report: Path, speech: Path, corpus: Path) -> None:
     ]
     header = "doc_id,title,year,publisher,format,url,sha256,pages,fetched"
     lines = [header, *(",".join(row) for row in rows)]
-    (corpus / "sources.csv").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (corpus / "sources.csv").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
 
 
 def main() -> None:
