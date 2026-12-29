@@ -14,7 +14,8 @@ from pydantic import ValidationError
 from policy_qa import pipeline
 from policy_qa.analysis.budget import change_between, to_real_terms, top_n
 from policy_qa.config import get_settings
-from policy_qa.core.exceptions import PolicyQAError
+from policy_qa.core.exceptions import PolicyQAError, QueryError
+from policy_qa.evaluation.run_eval import evaluate
 from policy_qa.logging_setup import configure_logging
 
 app = typer.Typer(help="Policy & Budget Q&A Assistant")
@@ -161,6 +162,52 @@ def find(
             )
         )
         typer.echo("")
+
+
+@app.command("eval")
+def eval_command(
+    retriever: Annotated[
+        str, typer.Option("--retriever", help="keyword, semantic, or both (side by side).")
+    ] = "both",
+    split: Annotated[
+        str, typer.Option("--split", help="dev (for improving), or test (the final check).")
+    ] = "dev",
+    details: Annotated[
+        bool, typer.Option("--details", help="List each question whose answer wasn't in the top 5.")
+    ] = False,
+) -> None:
+    """Score search on the golden questions: recall@5 and MRR, for each retriever.
+
+    recall@5 is the share of questions whose right page is in the top 5 results; MRR is the
+    average of 1/rank of the first right result (1.0 = always first).
+    """
+    choices: dict[str, list[pipeline.Backend]] = {
+        "keyword": ["keyword"],
+        "semantic": ["semantic"],
+        "both": ["keyword", "semantic"],
+    }
+    try:
+        if retriever not in choices:
+            raise QueryError(f"--retriever must be keyword, semantic or both, not {retriever!r}")
+        reports = evaluate(get_settings(), choices[retriever], split)
+    except PolicyQAError as error:
+        raise _fail(error) from error
+
+    typer.echo(f"{'Retriever':<12}{'Questions':<9}{'recall@5':>10}{'MRR':>7}")
+    for report in reports:
+        typer.echo(
+            f"{report.name:<12}{report.questions:>9}{report.recall_at_5:>10.2f}{report.mrr:>7.2f}"
+        )
+    if not details:
+        return
+    for report in reports:
+        typer.echo(f"\n{report.name}: {len(report.misses)} missed (right page not in the top 5)")
+        for miss in report.misses:
+            q = miss.question
+            got = ", ".join(f"{h.chunk.doc_id}:p{h.chunk.page}" for h in miss.top_hits) or "nothing"
+            pages = ",".join(str(page) for page in q.pages)
+            typer.echo(f"MISS {q.id}: {_ascii(q.question)}")
+            typer.echo(f"  expected {q.doc_id} p{pages}; got {got}")
 
 
 def _ascii(text: str) -> str:
