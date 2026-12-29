@@ -11,7 +11,7 @@ then a deployed web app.
 |---|---|---|
 | 1 | Load, clean and split speeches; word statistics; explainable keyword search | ✅ Done |
 | 2 | Federal budget by ministry, 2024-2026, with pandas: rankings, changes, inflation, charts | ✅ Done |
-| 3 | Semantic search and RAG answers with citations (plus a LangChain comparison) | Next |
+| 3 | Semantic search over official budget documents, measured against keyword search (part 1); answers with citations (part 2); a LangChain comparison (3b) | Part 1 ✅ Done, part 2 next |
 | 4 | Streamlit web app on Hugging Face Spaces | Planned |
 
 ## Quickstart
@@ -193,6 +193,92 @@ budget speech. Every number in it comes from a tested `policy_qa` function.
   printed total that was off by 1 naira broke the loader's `total = recurrent + capital`
   check, so totals are now computed, never copied.
 
+## Stage 3 part 1 demo
+
+**Search official budget documents by meaning, not just by matching words, and measure whether
+that is actually better.** The library is six official documents (202 pages): the 2024 and 2026
+budget speeches, the President's remarks at the 2025 budget signing, the 2025-2027 and
+2026-2028 Medium-Term Expenditure Frameworks, and the 2025 Budget Call Circular
+([list, sources and gaps](data/corpus/README.md)). The documents aren't in git; one command
+downloads and checks them.
+
+```powershell
+uv run python scripts/fetch_corpus.py   # download the 6 documents and check their checksums
+uv run policy-qa index                  # read, clean, cut into passages, embed (about a minute)
+```
+
+**The same plain-English question, two ways:**
+
+```powershell
+uv run policy-qa find "help for poor families after fuel subsidy removal" --k 2
+```
+
+```text
+1. (0.51)  2026-2028 MTEF and FSP, page 56
+   The discontinuation of fuel subsidy payments, streamlining of waivers and tax expenditures,
+   higher crude oil production, rising revenues from tax reforms and lower interest payments are
+   expected to reduce the growth of budget deficits and government fiscal pressures. Efforts
+   will be geared towards promoting a debt restructuring strategy to free up resources for
+   increasing government spending on critical.
+
+2. (0.51)  2026-2028 MTEF and FSP, page 49
+   development capital to address gaps in human capital investment. The fuel subsidy and
+   exchange rate reforms raised consumer prices and inflationary pressures. To mitigate the
+   living-cost shocks of policy reforms, about 15 million households currently receive direct
+   cash transfers. Government plans to expand the programme using domestic resources to reach
+   additional ultra-poor and vulnerable beneficiaries to further cushion the negative effects of
+   economic reforms. Interventions are administered through a robust, transparent, accountable,
+   auditable and verifiable system.
+```
+
+Semantic search's second result is the cash-transfer programme for 15 million households,
+although the passage never says "poor" or "families". Stage 1's keyword search (`--keyword`)
+can only find pages that contain the question's words:
+
+```text
+1. (0.43)  2024 Budget Speech: Budget of Renewed Hope, page 2
+   4. It is, by now, a matter of recorded history that my very first fiscal intervention as
+   President of this great nation was to end the fuel subsidy regime which had proven to be so
+   harmful to the overall health of our national economy. The second was to negotiate and
+   subsequently present a supplementary budget to enable my government to fund the items needed
+   to restore macroeconomic stability and mitigate the harsh impact of subsidy removal.
+
+2. (0.43)  2025-2027 Medium Term Expenditure Framework and Fiscal Strategy Paper, page 16
+   The month-on-month headline inflation rate also fell marginally, from 2.31% in June to 2.28%
+   in July. Several factors contribute to this persistent inflation including: the lingering
+   insecurity in major foodproducing areas, the high cost of transportation driven by rising
+   energy costs occasioned by fuel subsidy removal, activities of middlemen in the food
+   distribution channels, and the persistence of shocks from legacy infrastructural bottlenecks,
+   which remain major drivers of the inflationary pressure.
+```
+
+**But is it better overall?** `policy-qa eval` asks both methods 33 golden questions
+([written from the documents](data/eval/golden_qa.jsonl)) and checks whether the right page
+comes back in the top 5:
+
+| Retriever | dev (22 questions) recall@5 | test (11 kept-back questions) recall@5 |
+|---|---|---|
+| keyword (Stage 1) | 0.77 | 0.55 |
+| semantic (MiniLM, 80-word passages) | 0.82 | 0.55 |
+
+The full story, with MRR and every experiment, is in
+[docs/eval/stage-3-part-1.md](docs/eval/stage-3-part-1.md).
+
+### What measuring taught Stage 3
+
+- **The new method lost at first.** With 150-word passages, keyword search beat semantic search
+  (0.82 vs 0.68). A long passage mixes several topics into one vector and blurs its meaning.
+  Shorter passages (80 words) fixed it on the dev questions.
+- **Kept-back questions keep you honest.** On the 11 test questions, which were never used for
+  tuning, both methods scored 0.55. The dev numbers had flattered the system.
+- **Neither method understands years.** Asked for the 2025 security budget, search returns the
+  2026 speech: the topic is right but the year is wrong. Embedding each passage with its
+  document's title helped questions that name a year, but hurt the others by as much, so it is
+  an option, off by default. The year problem is still open for part 2.
+- **Real pages are messy.** The State House pages hide their sidebars and text-size buttons in
+  plain `div`s, and one PDF prints the page number inside its running header, so the same
+  header is never repeated word for word.
+
 ## How it works
 
 ```text
@@ -201,19 +287,29 @@ Stage 1:  .txt file ─► TextLoader ─► clean_text ─► split_sentences �
 
 Stage 2:  curated CSVs ─► load_budget / load_year_facts ─► to_real_terms ─► top_n / change_between ─► tables, charts
                           (validated: exact sums, no gaps)   (CPI, 2024 prices)  share_of_total / capital_vs_recurrent
+
+Stage 3:  PDFs, web pages ─► PdfLoader / HtmlLoader ─► clean_pages ─► chunk_document ─► MiniLM ─► NumpyVectorStore
+          (sources.csv)      (page numbers kept)      (headers)      (80-word passages)  (vectors)  (dot product)
+          question ─► SemanticRetriever or KeywordRetriever ─► passages with document + page ─► eval: recall@5, MRR
 ```
 
 | Module | Job |
 |---|---|
 | `ingest/text_loader.py` | Read UTF-8, UTF-16 or cp1252 files; clear errors for missing, empty or unreadable files |
-| `text/cleaning.py` | Fix line endings, hyphen breaks, page numbers, headers and footers, and spacing |
+| `text/cleaning.py` | Fix line endings, hyphen breaks, page numbers and spacing; remove headers repeated across pages |
 | `text/sentences.py` | Split into sentence `Chunk`s whose offsets point back into the text |
 | `text/stats.py` | Tokenise, count words, find the most frequent meaningful words |
 | `retrieval/keyword.py` | Rank sentences by the share of query words they contain, and say why |
 | `ingest/tabular.py` | Load the budget CSVs and reject bad data: missing columns, non-numbers, totals that don't add up, duplicates |
 | `analysis/budget.py` | Rankings, changes between years, real terms, shares of the budget, capital vs recurrent |
 | `analysis/plots.py` | Bar charts that start at zero and label their units |
-| `pipeline.py` | The only place that knows the order of the steps |
+| `ingest/corpus.py`, `scripts/fetch_corpus.py` | The document library's sources: official URL, checksum, page count |
+| `ingest/pdf_loader.py`, `ingest/html_loader.py` | Read a PDF page by page, or an official web page without its menus and sidebars |
+| `text/chunking.py` | Cut pages into passages of whole sentences that never cross a page |
+| `retrieval/embeddings.py` | The MiniLM model: text to normalised vectors (loaded from the local copy) |
+| `retrieval/vector_store.py`, `retrieval/semantic.py` | Keep the vectors in a NumPy matrix; find the closest passages to a question |
+| `evaluation/` | The golden questions, recall@k and MRR, and the side-by-side scoring |
+| `pipeline.py` | The only place that knows the order of the steps; builds and loads the saved index |
 | `cli.py` | A thin layer: parse arguments, call the pipeline, print the results |
 
 Layers are enforced by `import-linter`. Higher layers (the CLI, the pipeline) may import
@@ -229,7 +325,8 @@ uv run mypy src
 uv run lint-imports
 ```
 
-182 tests, 100% line coverage, on Ubuntu and Windows.
+362 tests, 99% line coverage, on Ubuntu and Windows. One slow test, which downloads the real model,
+runs only when asked: `uv run pytest -m slow`.
 
 ## Documentation
 
@@ -237,6 +334,7 @@ uv run lint-imports
 - [Plan: foundation + Stage 1](docs/plans/2026-12-01-foundation-and-stage-1.md)
 - [Stage 2 design](docs/design/2026-12-25-stage-2-budget-explorer-design.md) and [plan](docs/plans/2026-12-25-stage-2-budget-explorer.md)
 - [Stage 2 notebook](notebooks/stage-2-budget-explorer.ipynb)
-- Learning notes: [Stage 1](docs/learning-notes/stage-1.md), [Stage 2](docs/learning-notes/stage-2.md)
+- [Stage 3 part 1 design](docs/design/2026-12-28-stage-3-part-1-semantic-search-design.md), [plan](docs/plans/2026-12-29-stage-3-part-1-semantic-search.md) and [evaluation](docs/eval/stage-3-part-1.md)
+- Learning notes: [Stage 1](docs/learning-notes/stage-1.md), [Stage 2](docs/learning-notes/stage-2.md), [Stage 3 part 1](docs/learning-notes/stage-3-part-1.md)
 - [Decision records](docs/decisions/)
-- [Data sources](data/README.md)
+- Data sources: [budget tables](data/README.md), [document library](data/corpus/README.md)
