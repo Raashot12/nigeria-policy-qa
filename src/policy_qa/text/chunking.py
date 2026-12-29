@@ -5,8 +5,8 @@ match on, and the overlap (repeating the last sentence of one passage at the sta
 means an idea that spans two passages is still found whole in one of them.
 """
 
-from policy_qa.core.models import Chunk, Document  # noqa: F401  (you will need them)
-from policy_qa.text.sentences import split_sentences  # noqa: F401  (you will need it)
+from policy_qa.core.models import Chunk, Document
+from policy_qa.text.sentences import split_sentences
 
 
 def chunk_document(
@@ -36,4 +36,43 @@ def chunk_document(
     A page with no sentences (blank) gives no chunks. Raises ``ValueError`` if ``max_words < 1``
     or ``overlap_sentences < 0``.
     """
-    raise NotImplementedError("YOUR TASK (Stage 3, Task 5): implement chunk_document")
+    if max_words < 1:
+        raise ValueError(f"max_words must be at least 1, got {max_words}")
+    if overlap_sentences < 0:
+        raise ValueError(f"overlap_sentences can't be negative, got {overlap_sentences}")
+
+    chunks: list[Chunk] = []
+    page_start = 0  # where the current page begins in document.text
+    for page in document.pages:
+        sentences = split_sentences(page.text, document.doc_id)
+        start = 0  # the first sentence of the next chunk
+        number = 0  # counts the chunks on this page: c0, c1, ...
+        while start < len(sentences):
+            # Grow the group one sentence at a time while it fits in max_words.
+            end = start + 1
+            words = len(sentences[start].text.split())
+            while end < len(sentences) and words + len(sentences[end].text.split()) <= max_words:
+                words += len(sentences[end].text.split())
+                end += 1
+
+            # The chunk runs from the first sentence's start to the last sentence's end.
+            first_char = page_start + sentences[start].start_char
+            last_char = page_start + sentences[end - 1].end_char
+            chunks.append(
+                Chunk(
+                    chunk_id=f"{document.doc_id}:p{page.number}:c{number}",
+                    doc_id=document.doc_id,
+                    text=document.text[first_char:last_char],
+                    start_char=first_char,
+                    end_char=last_char,
+                    page=page.number,
+                )
+            )
+            number += 1
+
+            if end >= len(sentences):
+                break  # that was the page's last sentence
+            start = max(end - overlap_sentences, start + 1)  # overlap, but always move forward
+        page_start += len(page.text) + 2  # + 2 for the "\n\n" between pages
+
+    return chunks
