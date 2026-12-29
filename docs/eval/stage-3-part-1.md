@@ -50,8 +50,45 @@ What it shows:
 - With 22 questions, one question is worth about 0.05 of recall@5. So differences of one or two
   questions (for example 50 vs 80 words) are within noise.
 
-**Chosen setting:** _to be decided by the owner (dev numbers only)._
+**Chosen setting: 80 words** (owner's decision, 2026-12-29). 50 and 80 words tie on semantic
+recall@5; the MRR gap is about one question, within noise. 80 words gives each result more context
+to read, which matters in part 2 when answers are written from these passages. It is now the
+default (`chunk_max_words` in `src/policy_qa/config.py`).
 
-## 3. Final check on the test questions
+## 3. Final check on the test questions (2026-12-29, run once)
 
-_Not run yet. It is run once, with the chosen setting, after the choice above._
+Settings: 80-word passages, 1 sentence of overlap; 1,408 passages.
+
+| Retriever | Split | Questions | recall@5 | MRR |
+|---|---|---|---|---|
+| keyword | dev | 22 | 0.77 | 0.62 |
+| semantic | dev | 22 | 0.82 | 0.49 |
+| keyword | **test** | 11 | **0.55** | **0.29** |
+| semantic | **test** | 11 | **0.55** | **0.29** |
+
+**On the kept-back questions, semantic search did no better than keyword search, and both did
+much worse than on dev.** That is what the test split is for: the dev numbers flattered the
+system. Part of the gap is the small test set (one question is worth 0.09 of recall@5), and part
+is that the passage size was chosen to suit the dev questions.
+
+What the test misses show (`policy-qa eval --split test --details`):
+- **The right topic, the wrong year.** q06 asks for the 2025 security allocation, and search
+  returns the 2026 speech; q21 asks for 2025 oil output and gets the 2026-2028 MTEF, whose page
+  34 also mentions "the 2025 projection of 2.12mbpd". Neither search method understands that the
+  year in a question matters.
+- **Next-door pages.** q27 (the submission deadline, page 27) finds pages 24 and 26 of the same
+  circular: the right section, the wrong page.
+- **Plain-English questions about formal text.** q03 ("the gap between spending and revenue")
+  never says "deficit", and q33 ("partnership deals") never says "PPP" or "concession"; both
+  retrievers miss them.
+
+## 4. What to carry into part 2
+
+- Semantic search with 80-word passages is the default; keyword search stays available
+  (`policy-qa find --keyword`) and is often as good, so combining the two (hybrid search) is a
+  measured experiment worth trying later.
+- The year problem needs a fix that understands dates, for example filtering by the year named in
+  a question. Without it, answers in part 2 could quote the wrong year's figures.
+- 33 questions are too few to tell small changes apart. Adding questions, especially in plain
+  English, would make future comparisons more reliable. New questions start as dev; the 11 test
+  questions have now been used and should only be re-run to report, never to tune.

@@ -25,7 +25,8 @@ class Settings(BaseSettings):
 
     # Stage 3 search. Changing any of these makes the saved index out of date.
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
-    chunk_max_words: int = Field(default=150, ge=20)  # a passage holds at most this many words
+    # 80 words won the passage-size experiment (docs/eval/stage-3-part-1.md).
+    chunk_max_words: int = Field(default=80, ge=20)  # a passage holds at most this many words
     chunk_overlap_sentences: int = Field(default=1, ge=0)  # sentences repeated between passages
 
     @property
