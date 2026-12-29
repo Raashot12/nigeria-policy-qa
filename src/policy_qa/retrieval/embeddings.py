@@ -30,7 +30,17 @@ class SentenceTransformerEmbedder:
 
 
 def _load_model(model_name: str) -> Any:
-    """Load the model (imported here, so ``import policy_qa`` stays fast and needs no PyTorch)."""
-    from sentence_transformers import SentenceTransformer
+    """Load the model from the local copy, downloading it only the first time.
 
-    return SentenceTransformer(model_name, device="cpu")
+    Without ``local_files_only`` the library asks huggingface.co about the model on every load,
+    so every search would need the internet. (The import is here, not at the top, so
+    ``import policy_qa`` stays fast and doesn't load PyTorch.)
+    """
+    import sentence_transformers
+
+    try:
+        return sentence_transformers.SentenceTransformer(
+            model_name, device="cpu", local_files_only=True
+        )
+    except OSError:  # not downloaded yet
+        return sentence_transformers.SentenceTransformer(model_name, device="cpu")

@@ -57,3 +57,31 @@ def test_real_model_unit_vectors_and_similarity() -> None:
     )
     assert np.allclose([np.linalg.norm(v) for v in (query, near, far)], 1, atol=1e-5)
     assert query @ near > query @ far
+
+
+class FakeSentenceTransformerModule:
+    """Stands in for the sentence_transformers package, recording how the model is loaded."""
+
+    def __init__(self, cached: bool) -> None:
+        self.cached = cached
+        self.loads: list[dict[str, Any]] = []
+
+    def SentenceTransformer(self, name: str, **options: Any) -> StandInModel:  # noqa: N802
+        self.loads.append(options)
+        if options.get("local_files_only") and not self.cached:
+            raise OSError("not in the local cache")
+        return StandInModel()
+
+
+@pytest.mark.parametrize(("cached", "expected_loads"), [(True, 1), (False, 2)])
+def test_model_loads_from_the_local_copy_first(
+    monkeypatch: pytest.MonkeyPatch, cached: bool, expected_loads: int
+) -> None:
+    """No web request when the model is already downloaded; download it only when it isn't."""
+    fake = FakeSentenceTransformerModule(cached)
+    monkeypatch.setitem(__import__("sys").modules, "sentence_transformers", fake)
+    embeddings._load_model("some/model")
+    assert len(fake.loads) == expected_loads
+    assert fake.loads[0]["local_files_only"] is True
+    if not cached:
+        assert not fake.loads[1].get("local_files_only")

@@ -4,22 +4,37 @@ Each function here is a short, readable recipe that calls the building blocks in
 
     load_document -> prepare_chunks (clean, then split) -> KeywordRetriever -> hits
     load_budget_data -> (to_real_terms) -> top_n / change_between / share_of_total
+    build_index: sources -> PdfLoader / HtmlLoader -> clean_pages -> chunk_document
+                 -> SemanticRetriever (embed) -> saved index in data/index/
+    load_index -> retriever_for (semantic or keyword) -> search -> hits
 
 The CLI (and, in Stage 4, the web app) call these functions instead of the building blocks
 directly, so the order of steps is defined in exactly one place.
 """
 
+import json
 import logging
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import Any, Literal
 
 import pandas as pd
 
+from policy_qa.config import Settings
+from policy_qa.core.exceptions import DataValidationError
+from policy_qa.core.interfaces import Embedder, Retriever
 from policy_qa.core.models import Chunk, Document, SearchHit
+from policy_qa.ingest.corpus import SourceEntry, load_sources
+from policy_qa.ingest.html_loader import HtmlLoader
+from policy_qa.ingest.pdf_loader import PdfLoader
 from policy_qa.ingest.tabular import load_budget, load_year_facts
 from policy_qa.ingest.text_loader import TextLoader
+from policy_qa.retrieval.embeddings import SentenceTransformerEmbedder
 from policy_qa.retrieval.keyword import KeywordRetriever
-from policy_qa.text.cleaning import clean_text
+from policy_qa.retrieval.semantic import SemanticRetriever
+from policy_qa.retrieval.vector_store import NumpyVectorStore
+from policy_qa.text.chunking import chunk_document
+from policy_qa.text.cleaning import clean_pages, clean_text
 from policy_qa.text.sentences import split_sentences
 from policy_qa.text.stats import count_words, tokenize, word_frequencies
 
@@ -27,6 +42,11 @@ logger = logging.getLogger(__name__)
 
 BUDGET_FILE = "fg_budget_by_ministry_2024_2026.csv"
 YEAR_FACTS_FILE = "year_facts.csv"
+SOURCES_FILE = "sources.csv"
+CHUNKS_FILE = "chunks.jsonl"
+MANIFEST_FILE = "manifest.json"
+
+Backend = Literal["semantic", "keyword"]
 
 
 @dataclass(frozen=True)
@@ -87,3 +107,114 @@ def load_budget_data(data_dir: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
     facts = load_year_facts(curated / YEAR_FACTS_FILE)
     logger.debug("Loaded %d budget rows and %d years of facts", len(budget), len(facts))
     return budget, facts
+
+
+# --- Stage 3: the document library's search index ---------------------------------------------
+
+
+@dataclass(frozen=True)
+class IndexSummary:
+    """What ``build_index`` read: documents, pages and passages."""
+
+    documents: int
+    pages: int
+    chunks: int
+
+
+@dataclass(frozen=True)
+class LoadedIndex:
+    """A saved index, ready to search. ``titles`` and ``formats`` are keyed by ``doc_id``."""
+
+    chunks: tuple[Chunk, ...]
+    semantic: SemanticRetriever
+    titles: dict[str, str]
+    formats: dict[str, str]
+
+
+def make_embedder(settings: Settings) -> Embedder:
+    """The embedding model named in the settings (tests replace this with ``FakeEmbedder``)."""
+    return SentenceTransformerEmbedder(settings.embedding_model)
+
+
+def build_index(settings: Settings) -> IndexSummary:
+    """Read every document in the library, cut it into passages, embed them and save the index.
+
+    The manifest (which records the model, the chunk settings and each document's checksum) is
+    written last, so an index that was interrupted halfway counts as "no index yet".
+    """
+    sources = load_sources(settings.corpus_dir / SOURCES_FILE)
+    index_dir = settings.index_dir
+    (index_dir / MANIFEST_FILE).unlink(missing_ok=True)
+
+    chunks: list[Chunk] = []
+    pages = 0
+    for entry in sources:
+        loader = PdfLoader() if entry.format == "pdf" else HtmlLoader()
+        document = clean_pages(loader.load(settings.raw_corpus_dir / entry.filename))
+        pages += len(document.pages)
+        chunks += chunk_document(
+            document,
+            max_words=settings.chunk_max_words,
+            overlap_sentences=settings.chunk_overlap_sentences,
+        )
+        logger.info("Read %s (%d page(s))", entry.doc_id, len(document.pages))
+
+    semantic = SemanticRetriever(make_embedder(settings))
+    semantic.index(chunks)
+
+    semantic.store.save(index_dir)
+    lines = (json.dumps(asdict(chunk)) for chunk in chunks)
+    (index_dir / CHUNKS_FILE).write_text("\n".join(lines) + "\n", encoding="utf-8")
+    manifest = json.dumps(_manifest(settings, sources), indent=2)
+    (index_dir / MANIFEST_FILE).write_text(manifest, encoding="utf-8")
+    return IndexSummary(documents=len(sources), pages=pages, chunks=len(chunks))
+
+
+def load_index(settings: Settings) -> LoadedIndex:
+    """Load the saved index, refusing one that is missing or no longer matches the library.
+
+    Raises ``DataValidationError("no index yet: run policy-qa index")`` when there is no index,
+    and ``DataValidationError("the index is out of date: run policy-qa index")`` when the model,
+    a chunk setting or a document's recorded checksum has changed since it was built.
+    """
+    index_dir = settings.index_dir
+    manifest_path = index_dir / MANIFEST_FILE
+    if not manifest_path.is_file():
+        raise DataValidationError("no index yet: run policy-qa index")
+    sources = load_sources(settings.corpus_dir / SOURCES_FILE)
+    if json.loads(manifest_path.read_text(encoding="utf-8")) != _manifest(settings, sources):
+        raise DataValidationError("the index is out of date: run policy-qa index")
+
+    lines = (index_dir / CHUNKS_FILE).read_text(encoding="utf-8").splitlines()
+    chunks = tuple(Chunk(**json.loads(line)) for line in lines if line)
+    store = NumpyVectorStore.load(index_dir)
+    return LoadedIndex(
+        chunks=chunks,
+        semantic=SemanticRetriever.from_index(make_embedder(settings), store, chunks),
+        titles={entry.doc_id: entry.title for entry in sources},
+        formats={entry.doc_id: entry.format for entry in sources},
+    )
+
+
+def retriever_for(index: LoadedIndex, backend: Backend) -> Retriever:
+    """The semantic retriever, or Stage 1's keyword retriever over the same passages."""
+    if backend == "semantic":
+        return index.semantic
+    keyword = KeywordRetriever()
+    keyword.index(index.chunks)
+    return keyword
+
+
+def find(question: str, k: int, backend: Backend, settings: Settings) -> list[SearchHit]:
+    """Search the saved index for ``question`` with the chosen backend."""
+    return retriever_for(load_index(settings), backend).search(question, k=k)
+
+
+def _manifest(settings: Settings, sources: list[SourceEntry]) -> dict[str, Any]:
+    """What an index depends on: if any of it changes, the index must be built again."""
+    return {
+        "embedding_model": settings.embedding_model,
+        "chunk_max_words": settings.chunk_max_words,
+        "chunk_overlap_sentences": settings.chunk_overlap_sentences,
+        "documents": {entry.doc_id: entry.sha256 for entry in sources},
+    }
