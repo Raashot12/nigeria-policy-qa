@@ -155,3 +155,32 @@ def test_index_missing_document_file(data_dir: Path) -> None:
     result = runner.invoke(app, ["index"])
     assert result.exit_code == 1
     assert result.output.splitlines()[-1].startswith("Error: File not found")
+
+
+def test_passage_headers_are_part_of_what_is_embedded(
+    data_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each passage is embedded with its document's title (sources.csv), so years count."""
+    seen: list[str] = []
+
+    class Recording(FakeEmbedder):
+        def embed(self, texts):  # type: ignore[no-untyped-def]
+            seen.extend(texts)
+            return super().embed(texts)
+
+    monkeypatch.setattr(pipeline, "make_embedder", lambda settings: Recording())
+    monkeypatch.setenv("POLICY_QA_PASSAGE_HEADERS", "true")
+    get_settings.cache_clear()
+    index_ok()
+    assert seen and all(
+        text.startswith(("Sample budget report\n", "Sample budget speech\n")) for text in seen
+    )
+
+
+def test_index_out_of_date_after_header_setting_change(
+    data_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    index_ok()
+    monkeypatch.setenv("POLICY_QA_PASSAGE_HEADERS", "true")
+    get_settings.cache_clear()
+    assert "out of date" in find("schools")[1]

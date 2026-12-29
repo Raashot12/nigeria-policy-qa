@@ -87,8 +87,48 @@ What the test misses show (`policy-qa eval --split test --details`):
 - Semantic search with 80-word passages is the default; keyword search stays available
   (`policy-qa find --keyword`) and is often as good, so combining the two (hybrid search) is a
   measured experiment worth trying later.
-- The year problem needs a fix that understands dates, for example filtering by the year named in
-  a question. Without it, answers in part 2 could quote the wrong year's figures.
+- The year problem is **not fixed** (section 5). Two simple fixes were tried and neither was
+  clearly better. Part 2 should treat it as a design question: for example, let the person say
+  which budget year they mean, or measure a stronger embedding model. Without a fix, answers in
+  part 2 could quote the wrong year's figures.
 - 33 questions are too few to tell small changes apart. Adding questions, especially in plain
   English, would make future comparisons more reliable. New questions start as dev; the 11 test
   questions have now been used and should only be re-run to report, never to tune.
+
+## 5. Experiment: the year problem (2026-12-29, after the final check)
+
+The test misses showed search mixing up years (section 3). Two fixes were tried, judged on the
+**dev** questions only. (The test questions revealed the problem, so they are no longer a clean
+held-out check for this experiment and were not re-run.)
+
+**A. Passage headers:** each passage is embedded together with its document's title, for example
+"FGN 2025 Budget Call Circular\n" + the passage, so the year becomes part of its meaning. Results
+still show only the passage. Setting: `POLICY_QA_PASSAGE_HEADERS`.
+
+**B. Year bonus (throwaway spike, not kept):** on top of A, the top 20 results were re-sorted after
+adding 0.1 to passages whose title or text contains the year named in the question. The 0.1 was
+fixed in advance, not tuned.
+
+| Semantic search, dev | recall@5 | MRR |
+|---|---|---|
+| 80 words, no headers (chosen setting) | **0.82** | 0.49 |
+| A. with passage headers | 0.73 | **0.53** |
+| A + B. headers and year bonus | 0.68 | 0.51 |
+
+Split by whether the question names a year (11 dev questions each):
+
+| | names a year: recall@5 | MRR | no year: recall@5 | MRR |
+|---|---|---|---|---|
+| no headers | 0.73 | 0.46 | **0.91** | **0.51** |
+| with headers | 0.73 | **0.58** | 0.73 | 0.47 |
+
+What it shows:
+- **Headers do what they were meant to:** for questions that name a year, the right page ranks
+  higher (MRR 0.46 to 0.58).
+- **But they cost the other questions** (recall@5 0.91 to 0.73): the title words take up part of
+  each short passage's meaning. Overall it's a wash, and with 11 questions per group (one
+  question is worth 0.09) none of these differences is reliable.
+- **The year bonus made things slightly worse**, so it was dropped.
+
+**Decision:** headers stay in the code as a tested option but are **off** by default; the year
+problem stays open for part 2.

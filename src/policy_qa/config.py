@@ -28,6 +28,10 @@ class Settings(BaseSettings):
     # 80 words won the passage-size experiment (docs/eval/stage-3-part-1.md).
     chunk_max_words: int = Field(default=80, ge=20)  # a passage holds at most this many words
     chunk_overlap_sentences: int = Field(default=1, ge=0)  # sentences repeated between passages
+    # Embed each passage together with its document's title (which names the year). It ranks the
+    # right page higher for questions that name a year, but costs recall on the others, so it is
+    # off by default (docs/eval/stage-3-part-1.md, section 5).
+    passage_headers: bool = False
 
     @property
     def corpus_dir(self) -> Path:

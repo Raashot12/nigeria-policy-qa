@@ -160,7 +160,8 @@ def build_index(settings: Settings) -> IndexSummary:
         logger.info("Read %s (%d page(s))", entry.doc_id, len(document.pages))
 
     semantic = SemanticRetriever(make_embedder(settings))
-    semantic.index(chunks)
+    headers = {entry.doc_id: entry.title for entry in sources} if settings.passage_headers else {}
+    semantic.index(chunks, headers=headers)
 
     semantic.store.save(index_dir)
     lines = (json.dumps(asdict(chunk)) for chunk in chunks)
@@ -216,5 +217,6 @@ def _manifest(settings: Settings, sources: list[SourceEntry]) -> dict[str, Any]:
         "embedding_model": settings.embedding_model,
         "chunk_max_words": settings.chunk_max_words,
         "chunk_overlap_sentences": settings.chunk_overlap_sentences,
+        "passage_headers": settings.passage_headers,
         "documents": {entry.doc_id: entry.sha256 for entry in sources},
     }
