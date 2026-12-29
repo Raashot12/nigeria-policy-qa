@@ -61,3 +61,11 @@ def test_search_settings_limits(monkeypatch: pytest.MonkeyPatch, name: str, valu
     monkeypatch.setenv(f"POLICY_QA_{name}", value)
     with pytest.raises(ValidationError):
         Settings(_env_file=None)  # type: ignore[call-arg]
+
+
+def test_configure_logging_quiets_noisy_libraries() -> None:
+    """Model downloads log every web request at INFO; only our own INFO messages should show."""
+    configure_logging("INFO")
+    for name in ("httpx", "huggingface_hub", "sentence_transformers", "transformers"):
+        assert logging.getLogger(name).getEffectiveLevel() >= logging.WARNING, name
+    assert logging.getLogger("policy_qa.pipeline").getEffectiveLevel() == logging.INFO

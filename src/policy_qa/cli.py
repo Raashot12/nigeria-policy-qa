@@ -94,6 +94,80 @@ def search(
         typer.echo("")
 
 
+# --- the document library (Stage 3) --------------------------------------------------------
+
+# Characters that old Windows consoles can't print, and their plain-ASCII stand-ins.
+ASCII_STAND_INS = str.maketrans(
+    {
+        "\u20a6": "N",
+        "\u2018": "'",
+        "\u2019": "'",
+        "\u201c": '"',
+        "\u201d": '"',
+        "\u2013": "-",
+        "\u2014": "-",
+        "\u2026": "...",
+        "\u00a0": " ",
+    }
+)
+
+
+@app.command()
+def index() -> None:
+    """Read the documents listed in data/corpus/sources.csv and build the search index.
+
+    Run it once, and again whenever a document or a search setting changes. It reads every
+    document, cuts it into passages and turns each passage into a vector (about a minute).
+    """
+    typer.echo("Reading the documents and building the search index...")
+    try:
+        summary = pipeline.build_index(get_settings())
+    except PolicyQAError as error:
+        raise _fail(error) from error
+    typer.echo(
+        f"Indexed {summary.documents} documents, {summary.pages} pages, {summary.chunks} passages"
+    )
+
+
+@app.command()
+def find(
+    question: Annotated[str, typer.Argument(help="A question or topic, in your own words.")],
+    k: Annotated[int, typer.Option("--k", help="Maximum number of passages.")] = 5,
+    keyword: Annotated[
+        bool, typer.Option("--keyword", help="Use Stage 1's keyword search instead, to compare.")
+    ] = False,
+) -> None:
+    """Find the passages of the document library that best match QUESTION, by meaning.
+
+    Each result shows its similarity score, the document and the page it comes from.
+    """
+    try:
+        loaded = pipeline.load_index(get_settings())
+        backend: pipeline.Backend = "keyword" if keyword else "semantic"
+        hits = pipeline.retriever_for(loaded, backend).search(question, k=k)
+    except PolicyQAError as error:
+        raise _fail(error) from error
+
+    if not hits:
+        typer.echo(f"No matches for: {_ascii(question)}")
+        return
+    for rank, hit in enumerate(hits, start=1):
+        doc_id = hit.chunk.doc_id
+        where = "web page" if loaded.formats[doc_id] == "html" else f"page {hit.chunk.page}"
+        typer.echo(f"{rank}. ({hit.score:.2f})  {_ascii(loaded.titles[doc_id])}, {where}")
+        typer.echo(
+            textwrap.fill(
+                _ascii(hit.chunk.text), width=96, initial_indent="   ", subsequent_indent="   "
+            )
+        )
+        typer.echo("")
+
+
+def _ascii(text: str) -> str:
+    """Make ``text`` plain ASCII, so it prints on any console (design: CLI output is ASCII)."""
+    return text.translate(ASCII_STAND_INS).encode("ascii", "replace").decode("ascii")
+
+
 # --- budget ---------------------------------------------------------------------------------
 
 
