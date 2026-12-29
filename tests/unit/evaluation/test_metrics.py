@@ -73,3 +73,10 @@ def test_mrr() -> None:
 def test_no_questions_is_an_error(score: object) -> None:
     with pytest.raises(QueryError, match="no questions to score"):
         score([])  # type: ignore[operator]
+
+
+def test_an_answer_accepted_in_another_document_is_correct() -> None:
+    also = GoldenQuestion("q3", "x", "report", (4,), "x", "test", also=(("speech", (2,)),))
+    assert is_correct(hit("speech", 2), also)
+    assert not is_correct(hit("speech", 3), also)
+    assert first_correct_rank([hit("other", 1), hit("speech", 2)], also) == 2

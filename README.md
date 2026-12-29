@@ -260,11 +260,11 @@ any search was run on them. A script checks each answer against its page.
 | Retriever | dev (22 questions) recall@5 | test (11 kept-back questions) recall@5 |
 |---|---|---|
 | keyword (Stage 1) | 0.77 | 0.64 |
-| semantic (MiniLM, 80-word passages) | 0.82 | 0.64 |
+| semantic (MiniLM, 80-word passages) | 0.82 | 0.73 |
 
 (The test column was first reported as 0.55 for both. The final review found that the answer key
-missed pages repeating the same fact; the corrected numbers are above, and both are in the
-evaluation file.)
+missed pages repeating the same fact, and one answer that the next year's document also states;
+the corrected numbers are above, and both are in the evaluation file.)
 
 The full story, with MRR and every experiment, is in
 [docs/eval/stage-3-part-1.md](docs/eval/stage-3-part-1.md).
@@ -275,7 +275,8 @@ The full story, with MRR and every experiment, is in
   (0.82 vs 0.68). A long passage mixes several topics into one vector and blurs its meaning.
   Shorter passages (80 words) fixed it on the dev questions.
 - **Kept-back questions keep you honest.** On the 11 test questions, which were never used for
-  tuning, both methods scored 0.64, well below dev. The dev numbers had flattered the system.
+  tuning, semantic search scored 0.73 and keyword 0.64, both well below dev. The dev numbers had
+  flattered the system.
 - **Check the answer key too.** Some documents print the same fact on two pages. The first answer
   key listed only one, so correct results were scored as misses. A test now checks this.
 - **Years can trip search up.** Asked for the 2025 security budget, search returns the 2026
@@ -332,7 +333,7 @@ uv run mypy src
 uv run lint-imports
 ```
 
-377 tests, 99% line coverage, on Ubuntu and Windows. One slow test, which downloads the real model,
+384 tests, 99% line coverage, on Ubuntu and Windows. One slow test, which downloads the real model,
 runs only when asked: `uv run pytest -m slow`.
 
 ## Documentation

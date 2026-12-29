@@ -89,3 +89,31 @@ def test_web_page_has_only_page_1(tmp_path: Path, sources: list[SourceEntry]) ->
 def test_empty_file(tmp_path: Path, sources: list[SourceEntry]) -> None:
     with pytest.raises(DataValidationError, match="no questions"):
         load_golden(write(tmp_path, ""), sources)
+
+
+def test_an_answer_can_also_be_in_another_document(
+    tmp_path: Path, sources: list[SourceEntry]
+) -> None:
+    entry = {**GOOD, "also": [{"doc_id": "sample_speech", "pages": [1]}]}
+    (question,) = load_golden(write(tmp_path, entry), sources)
+    assert question.also == (("sample_speech", (1,)),)
+
+
+def test_also_is_optional(tmp_path: Path, sources: list[SourceEntry]) -> None:
+    assert load_golden(write(tmp_path, GOOD), sources)[0].also == ()
+
+
+@pytest.mark.parametrize(
+    ("also", "message"),
+    [
+        ([{"doc_id": "nope", "pages": [1]}], "unknown doc_id nope"),
+        ([{"doc_id": "sample_speech", "pages": [2]}], "page 2"),
+        ([{"doc_id": "sample_speech"}], "also"),
+        ({"doc_id": "sample_speech", "pages": [1]}, "also"),
+    ],
+)
+def test_bad_also_entries(
+    tmp_path: Path, sources: list[SourceEntry], also: object, message: str
+) -> None:
+    with pytest.raises(DataValidationError, match=rf"line 1: .*{message}"):
+        load_golden(write(tmp_path, {**GOOD, "also": also}), sources)
