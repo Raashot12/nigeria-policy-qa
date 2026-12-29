@@ -32,3 +32,35 @@ def test_every_document_has_at_least_3(questions: list[GoldenQuestion]) -> None:
 def test_about_a_third_are_kept_back(questions: list[GoldenQuestion]) -> None:
     share = sum(q.split == "test" for q in questions) / len(questions)
     assert 0.30 <= share <= 0.40
+
+
+def test_every_page_holding_the_evidence_is_accepted(questions: list[GoldenQuestion]) -> None:
+    """If a document repeats a fact on another page, finding that page must count as right.
+
+    Needs the real documents (not in git): skipped when they haven't been downloaded.
+    """
+    import re
+
+    from policy_qa.ingest.html_loader import HtmlLoader
+    from policy_qa.ingest.pdf_loader import PdfLoader
+    from policy_qa.text.cleaning import clean_pages
+
+    raw = ROOT / "data" / "raw" / "corpus"
+    sources = {e.doc_id: e for e in load_sources(ROOT / "data" / "corpus" / "sources.csv")}
+    if not all((raw / e.filename).is_file() for e in sources.values()):
+        pytest.skip("the library documents aren't downloaded (scripts/fetch_corpus.py)")
+
+    pages: dict[str, list[str]] = {}
+    for doc_id, entry in sources.items():
+        loader = PdfLoader() if entry.format == "pdf" else HtmlLoader()
+        doc = clean_pages(loader.load(raw / entry.filename))
+        pages[doc_id] = [re.sub(r"\s+", " ", page.text) for page in doc.pages]
+
+    unlisted = {
+        q.id: [n for n, text in enumerate(pages[q.doc_id], 1) if q.evidence in text]
+        for q in questions
+    }
+    assert {
+        q.id: unlisted[q.id] for q in questions if not set(unlisted[q.id]) <= set(q.pages)
+    } == {}
+    assert all(unlisted[q.id] for q in questions), "every evidence quote must be on a page"

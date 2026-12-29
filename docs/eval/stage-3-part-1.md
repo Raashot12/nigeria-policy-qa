@@ -2,7 +2,14 @@
 
 How well does search find the right page? Each result is scored against the golden question set
 ([`data/eval/golden_qa.jsonl`](../../data/eval/golden_qa.jsonl), 33 questions over the 6 library
-documents). A result is right only when it comes from the expected document **and** page.
+documents). A result is right only when it comes from the expected document **and** one of the
+expected pages. A web page counts as one page, so for the 7 questions about the two State House
+pages, "right page" just means "right document".
+
+**Who wrote the questions:** Claude, at the owner's request (the design had the owner writing
+them). They were written on 2026-12-29 from the documents' own text, before any search was run
+on the real library, and a script checked that every evidence quote is on the page it names. The
+same assistant built the search, so read the numbers with that in mind.
 
 - **recall@5:** the share of questions whose right page is in the top 5 results.
 - **MRR:** the average of 1/rank of the first right result (1.0 = always first; a miss counts 0;
@@ -66,6 +73,9 @@ Settings: 80-word passages, 1 sentence of overlap; 1,408 passages.
 | keyword | **test** | 11 | **0.55** | **0.29** |
 | semantic | **test** | 11 | **0.55** | **0.29** |
 
+_Section 6 corrects this section: the answer key missed pages that repeat the same fact, and two
+of the misses below were misdiagnosed. The numbers in this table are the original ones._
+
 **On the kept-back questions, semantic search did no better than keyword search, and both did
 much worse than on dev.** That is what the test split is for: the dev numbers flattered the
 system. Part of the gap is the small test set (one question is worth 0.09 of recall@5), and part
@@ -73,14 +83,13 @@ is that the passage size was chosen to suit the dev questions.
 
 What the test misses show (`policy-qa eval --split test --details`):
 - **The right topic, the wrong year.** q06 asks for the 2025 security allocation, and search
-  returns the 2026 speech; q21 asks for 2025 oil output and gets the 2026-2028 MTEF, whose page
-  34 also mentions "the 2025 projection of 2.12mbpd". Neither search method understands that the
-  year in a question matters.
+  returns the 2026 speech. (q21 was listed here too, but see section 6: the page it found does
+  state the 2025 figure.)
 - **Next-door pages.** q27 (the submission deadline, page 27) finds pages 24 and 26 of the same
   circular: the right section, the wrong page.
 - **Plain-English questions about formal text.** q03 ("the gap between spending and revenue")
-  never says "deficit", and q33 ("partnership deals") never says "PPP" or "concession"; both
-  retrievers miss them.
+  never says "deficit", and both retrievers miss it. (q33 was listed here too, but see section 6:
+  both retrievers did find the section, on another page that repeats it.)
 
 ## 4. What to carry into part 2
 
@@ -132,3 +141,42 @@ What it shows:
 
 **Decision:** headers stay in the code as a tested option but are **off** by default; the year
 problem stays open for part 2.
+
+
+## 6. Correction to the answer key (2026-12-29, after the final review)
+
+The final code review found that some documents print the same fact on more than one page, and
+the answer key listed only one of them. So finding the other page was scored as a miss:
+
+- q01 ("Budget of Renewed Hope") is on pages 1, 2 and 3 of the 2024 speech, not only 1 and 2.
+- q32 (climate-smart infrastructure) is on pages 22 and 36 of the Call Circular.
+- q33 (partnership/PPP rules) is on pages 16 and 34 of the Call Circular.
+
+The three keys were widened to every page holding the evidence quote. A test now checks this for
+every question (`test_every_page_holding_the_evidence_is_accepted`). Nothing was tuned: the
+setting chosen on dev (80 words, no headers) stays. The test questions were re-run only to report
+the corrected numbers.
+
+| Retriever | dev recall@5 | dev MRR | test recall@5 | test MRR |
+|---|---|---|---|---|
+| keyword, original key | 0.77 | 0.62 | 0.55 | 0.29 |
+| keyword, corrected key | 0.77 | 0.62 | **0.64** | **0.38** |
+| semantic, original key | 0.82 | 0.49 | 0.55 | 0.29 |
+| semantic, corrected key | 0.82 | **0.54** | **0.64** | **0.32** |
+
+**q21 is a judgement call, left to the owner.** It asks for the expected daily oil output for
+2025. The key expects the 2025-2027 MTEF (page 34), but semantic search's first result, the
+2026-2028 MTEF page 34, also says "down from the 2025 projection of 2.12mbpd": the right figure for
+the right year, in the following year's document. Counting it as right would give semantic search
+0.73 recall@5 on test.
+
+What changes in the conclusions:
+- On the kept-back questions both methods still score the same recall@5 (0.64), and both remain
+  well below dev. The main lesson stands: the dev numbers flattered the system.
+- **The evidence for the year problem is thinner than section 3 said.** Only q06 is a clear case
+  (the 2026 speech has no 2025 security figure). Section 5's year/no-year split used the original
+  key, but none of the three corrected questions names a year, so its year-question numbers are
+  unchanged.
+- The experiments in sections 2 and 5 were scored with the original key. All settings were
+  compared under the same key, so the comparisons hold. Absolute numbers are a little low where
+  q01 and q32 (dev) are involved.

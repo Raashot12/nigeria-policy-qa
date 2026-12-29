@@ -232,7 +232,7 @@ uv run policy-qa find "help for poor families after fuel subsidy removal" --k 2
 ```
 
 Semantic search's second result is the cash-transfer programme for 15 million households,
-although the passage never says "poor" or "families". Stage 1's keyword search (`--keyword`)
+although the passage never uses the words "poor" (only "ultra-poor") or "families". Stage 1's keyword search (`--keyword`)
 can only find pages that contain the question's words:
 
 ```text
@@ -252,14 +252,19 @@ can only find pages that contain the question's words:
    which remain major drivers of the inflationary pressure.
 ```
 
-**But is it better overall?** `policy-qa eval` asks both methods 33 golden questions
-([written from the documents](data/eval/golden_qa.jsonl)) and checks whether the right page
-comes back in the top 5:
+**But is it better overall?** `policy-qa eval` asks both methods 33 golden questions and checks
+whether the right page comes back in the top 5. The [questions](data/eval/golden_qa.jsonl) were
+written by Claude, the assistant that also built the search, from the documents' text and before
+any search was run on them. A script checks each answer against its page.
 
 | Retriever | dev (22 questions) recall@5 | test (11 kept-back questions) recall@5 |
 |---|---|---|
-| keyword (Stage 1) | 0.77 | 0.55 |
-| semantic (MiniLM, 80-word passages) | 0.82 | 0.55 |
+| keyword (Stage 1) | 0.77 | 0.64 |
+| semantic (MiniLM, 80-word passages) | 0.82 | 0.64 |
+
+(The test column was first reported as 0.55 for both. The final review found that the answer key
+missed pages repeating the same fact; the corrected numbers are above, and both are in the
+evaluation file.)
 
 The full story, with MRR and every experiment, is in
 [docs/eval/stage-3-part-1.md](docs/eval/stage-3-part-1.md).
@@ -270,9 +275,11 @@ The full story, with MRR and every experiment, is in
   (0.82 vs 0.68). A long passage mixes several topics into one vector and blurs its meaning.
   Shorter passages (80 words) fixed it on the dev questions.
 - **Kept-back questions keep you honest.** On the 11 test questions, which were never used for
-  tuning, both methods scored 0.55. The dev numbers had flattered the system.
-- **Neither method understands years.** Asked for the 2025 security budget, search returns the
-  2026 speech: the topic is right but the year is wrong. Embedding each passage with its
+  tuning, both methods scored 0.64, well below dev. The dev numbers had flattered the system.
+- **Check the answer key too.** Some documents print the same fact on two pages. The first answer
+  key listed only one, so correct results were scored as misses. A test now checks this.
+- **Years can trip search up.** Asked for the 2025 security budget, search returns the 2026
+  speech: the topic is right but the year is wrong (one clear case so far). Embedding each passage with its
   document's title helped questions that name a year, but hurt the others by as much, so it is
   an option, off by default. The year problem is still open for part 2.
 - **Real pages are messy.** The State House pages hide their sidebars and text-size buttons in
@@ -325,7 +332,7 @@ uv run mypy src
 uv run lint-imports
 ```
 
-362 tests, 99% line coverage, on Ubuntu and Windows. One slow test, which downloads the real model,
+377 tests, 99% line coverage, on Ubuntu and Windows. One slow test, which downloads the real model,
 runs only when asked: `uv run pytest -m slow`.
 
 ## Documentation

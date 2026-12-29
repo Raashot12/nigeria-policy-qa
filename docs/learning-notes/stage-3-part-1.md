@@ -22,7 +22,8 @@
 - **SemanticRetriever** (`retrieval/semantic.py`): puts it together. It embeds the passages once
   and the question each time, and returns the closest passages with their similarity.
 - **Evaluation** (`evaluation/`): asks 33 golden questions and checks whether the right page comes
-  back. `recall@5` is how often it's in the top 5; `MRR` is how near the top it is.
+  back. `recall@5` is how often it's in the top 5; `MRR` is how near the top it is. Claude wrote
+  the questions from the documents, at my request, before any search was run on them.
 
 ## Ideas I learned
 
@@ -46,14 +47,16 @@ which let me spend my time understanding the ideas instead of fighting the edito
 
 The new method didn't win straight away. With 150-word passages, my Stage 1 keyword search beat
 semantic search (0.82 vs 0.68). Shorter passages of 80 words fixed that on the dev questions, but
-on the 11 kept-back test questions both methods scored only 0.55. The improvement was partly
-fitted to the dev questions. Search also mixes up years: asked about the 2025 security budget, it
+on the 11 kept-back test questions both methods scored only 0.64. The improvement was partly
+fitted to the dev questions. The answer key needed checking too: some documents repeat a fact on
+two pages, and at first only one was accepted, which made the scores look worse (0.55) than they
+were. Search also mixes up years: asked about the 2025 security budget, it
 found the 2026 speech. We tried two fixes and neither was clearly better. So now I know: a number
 only means something if it's measured on questions the system was never tuned on, and with only 33
 questions, small differences are just noise.
 
 ## One thing I would do differently
 
-I would write more test questions before tuning anything, with more of them in plain English and
-more that name a specific year. 22 dev questions were too few to tell the experiments apart, and
-the year problem only showed up in the questions I had kept back.
+I would write more test questions myself before tuning anything, with more of them in plain
+English and more that name a specific year. 22 dev questions were too few to tell the experiments
+apart, and the year problem only showed up in the questions we had kept back.
