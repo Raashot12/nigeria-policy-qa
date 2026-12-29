@@ -44,3 +44,45 @@ def budget_csv_path() -> Path:
 def year_facts_csv_path() -> Path:
     """Price index (100, 125, 150) and whole-budget totals for 2024-2026 (see budget_sample.csv)."""
     return FIXTURES_DIR / "year_facts_sample.csv"
+
+
+# --- Stage 3: documents, a tiny library and a golden set (rebuilt by fixtures/make_fixtures.py) ---
+
+
+@pytest.fixture
+def sample_pdf_path() -> Path:
+    """A 4-page text PDF. Pages 1, 3 and 4 carry the header "Federal Budget Office" and a
+    "Page N" footer; page 2 is completely blank. Page 1 is about schools, page 3 about
+    hospitals, page 4 about roads and bridges."""
+    return FIXTURES_DIR / "sample_report.pdf"
+
+
+@pytest.fixture
+def encrypted_pdf_path() -> Path:
+    """A one-page PDF locked with the password "secret"."""
+    return FIXTURES_DIR / "encrypted.pdf"
+
+
+@pytest.fixture
+def image_only_pdf_path() -> Path:
+    """Two pages with no text at all, as a scanned document looks to a text extractor."""
+    return FIXTURES_DIR / "image_only.pdf"
+
+
+@pytest.fixture
+def sample_html_path() -> Path:
+    """A saved web page: a heading and two paragraphs (one with a naira sign, curly quotes and
+    an en dash), plus a menu, a script and a footer that must be ignored."""
+    return FIXTURES_DIR / "sample_speech.html"
+
+
+@pytest.fixture
+def fixture_corpus_dir() -> Path:
+    """A two-document library (sample_report.pdf, sample_speech.html) with its sources.csv."""
+    return FIXTURES_DIR / "corpus"
+
+
+@pytest.fixture
+def golden_sample_path() -> Path:
+    """Four golden questions over the fixture library: q1, q2, q4 are dev, q3 is test."""
+    return FIXTURES_DIR / "golden_sample.jsonl"

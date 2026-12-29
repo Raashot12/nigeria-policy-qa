@@ -1,0 +1,4 @@
+{"id": "q1", "question": "money for schools", "doc_id": "sample_report", "pages": [1], "evidence": "allocates more money to schools", "split": "dev"}
+{"id": "q2", "question": "hospital equipment", "doc_id": "sample_report", "pages": [3], "evidence": "Hospitals will receive new equipment", "split": "dev"}
+{"id": "q3", "question": "repairing bridges", "doc_id": "sample_report", "pages": [4], "evidence": "Bridges will be repaired", "split": "test"}
+{"id": "q4", "question": "spending on security", "doc_id": "sample_speech", "pages": [1], "evidence": "Security spending rises", "split": "dev"}

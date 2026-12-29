@@ -9,7 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
@@ -22,6 +22,31 @@ class Settings(BaseSettings):
 
     data_dir: Path = Path("data")
     log_level: LogLevel = "INFO"
+
+    # Stage 3 search. Changing any of these makes the saved index out of date.
+    embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
+    chunk_max_words: int = Field(default=150, ge=20)  # a passage holds at most this many words
+    chunk_overlap_sentences: int = Field(default=1, ge=0)  # sentences repeated between passages
+
+    @property
+    def corpus_dir(self) -> Path:
+        """Where the library's ``sources.csv`` and README live (committed)."""
+        return self.data_dir / "corpus"
+
+    @property
+    def raw_corpus_dir(self) -> Path:
+        """Where the downloaded documents live (not committed)."""
+        return self.data_dir / "raw" / "corpus"
+
+    @property
+    def index_dir(self) -> Path:
+        """Where ``policy-qa index`` saves the search index (not committed)."""
+        return self.data_dir / "index"
+
+    @property
+    def golden_path(self) -> Path:
+        """The golden question set used by ``policy-qa eval`` (committed)."""
+        return self.data_dir / "eval" / "golden_qa.jsonl"
 
     @field_validator("log_level", mode="before")
     @classmethod

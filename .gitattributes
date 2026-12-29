@@ -1,3 +1,5 @@
 # Store and check out text files with LF line endings on every OS, so test fixtures are
 # byte-identical on Windows and on the Linux CI runner (character offsets depend on it).
 * text=auto eol=lf
+# PDFs are binary: never touch their bytes (checksummed fixtures depend on it).
+*.pdf binary

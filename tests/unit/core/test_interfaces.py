@@ -22,3 +22,13 @@ def test_any_class_with_a_load_method_is_a_loader() -> None:
 
     assert isinstance(Dummy(), Loader)
     assert not isinstance(object(), Loader)
+
+
+def test_any_class_with_an_embed_method_is_an_embedder() -> None:
+    from policy_qa.core.interfaces import Embedder
+
+    class Dummy:
+        def embed(self, texts: object) -> object: ...
+
+    assert isinstance(Dummy(), Embedder)
+    assert not isinstance(object(), Embedder)
