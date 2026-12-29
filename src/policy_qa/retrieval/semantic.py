@@ -6,7 +6,7 @@ for the closest ones. It satisfies the same ``Retriever`` protocol as Stage 1's
 ``KeywordRetriever``, so either can be used wherever the other is.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from policy_qa.core.exceptions import QueryError
 from policy_qa.core.interfaces import Embedder
@@ -46,12 +46,23 @@ class SemanticRetriever:
         """The vector store, so the index can be saved to disk."""
         return self._store
 
-    def index(self, chunks: Sequence[Chunk]) -> None:
-        """Embed every chunk and store its vector, replacing anything indexed before."""
+    def index(self, chunks: Sequence[Chunk], *, headers: Mapping[str, str] | None = None) -> None:
+        """Embed every chunk and store its vector, replacing anything indexed before.
+
+        ``headers`` maps a ``doc_id`` to a short header, usually the document's title. When a
+        chunk's document has one, the text embedded is ``header + "\\n" + chunk.text``, so the
+        vector also carries what the document is (and which year it is about). Results still
+        show only the chunk's own text.
+        """
         self._store = NumpyVectorStore()
         self._chunks = {chunk.chunk_id: chunk for chunk in chunks}
         if chunks:
-            vectors = self._embedder.embed([chunk.text for chunk in chunks])
+            headers = headers or {}
+            texts = [
+                f"{headers[chunk.doc_id]}\n{chunk.text}" if chunk.doc_id in headers else chunk.text
+                for chunk in chunks
+            ]
+            vectors = self._embedder.embed(texts)
             self._store.add(vectors, [chunk.chunk_id for chunk in chunks])
 
     def search(self, query: str, k: int = 5) -> list[SearchHit]:
