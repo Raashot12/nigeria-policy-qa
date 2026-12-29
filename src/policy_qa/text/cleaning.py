@@ -3,7 +3,7 @@
 import re
 from collections import Counter
 
-from policy_qa.core.models import Document, Page  # noqa: F401  (you will need them)
+from policy_qa.core.models import Document, Page
 
 # A non-blank line that appears this many times or more is a running header or footer
 # (for example "Source: ... Page 1 of 6" printed on every page of a PDF), not content.
@@ -108,4 +108,28 @@ def clean_pages(document: Document) -> Document:
 
     The input ``document`` is not changed.
     """
-    raise NotImplementedError("YOUR TASK (Stage 3, Task 4): implement clean_pages")
+    counts: Counter[str] = Counter()
+    for page in document.pages:
+        lines_on_page = {line.strip() for line in page.text.split("\n") if line.strip()}
+        counts.update(lines_on_page)
+
+    total_pages = len(document.pages)
+    headers = {
+        line
+        for line, pages_with_line in counts.items()
+        if pages_with_line >= HEADER_MIN_PAGES and pages_with_line >= HEADER_MIN_SHARE * total_pages
+    }
+
+    cleaned_pages = []
+    for page in document.pages:
+        kept_lines = [line for line in page.text.split("\n") if line.strip() not in headers]
+        cleaned_text = clean_text("\n".join(kept_lines))
+        cleaned_pages.append(Page(page.number, cleaned_text))
+
+    return Document(
+        doc_id=document.doc_id,
+        source=document.source,
+        text="\n\n".join(page.text for page in cleaned_pages),
+        pages=tuple(cleaned_pages),
+        metadata=document.metadata,
+    )
