@@ -272,8 +272,9 @@ The full story, with MRR and every experiment, is in
 - **Kept-back questions keep you honest.** On the 11 test questions, which were never used for
   tuning, both methods scored 0.55. The dev numbers had flattered the system.
 - **Neither method understands years.** Asked for the 2025 security budget, search returns the
-  2026 speech: the topic is right but the year is wrong. That has to be fixed before part 2
-  writes answers from these passages.
+  2026 speech: the topic is right but the year is wrong. Embedding each passage with its
+  document's title helped questions that name a year, but hurt the others by as much, so it is
+  an option, off by default. The year problem is still open for part 2.
 - **Real pages are messy.** The State House pages hide their sidebars and text-size buttons in
   plain `div`s, and one PDF prints the page number inside its running header, so the same
   header is never repeated word for word.
