@@ -43,3 +43,48 @@ test suite was also running, so it is an upper figure).
   an answerable question, scores 0.467, just under it, so it will be answered "not found" without a
   call. The unanswerable n04 scores 0.468, so no threshold separates the two. The comparison keeps
   0.47 for both, as the design says; this costs LangChain one dev question.
+
+## 2. Answers (2026-12-30, dev; approved run: 24 calls, estimated at US$0.90)
+
+`POLICY_QA_BACKEND=langchain uv run policy-qa eval --answers --details --yes`. Same model, effort, rules,
+20 passages, 0.47 threshold and checks as our own run. Answers saved:
+[`2026-12-30-162211-dev.jsonl`](../../data/eval/runs/2026-12-30-162211-dev.jsonl), compared with ours,
+[`2026-12-30-123028-dev.jsonl`](../../data/eval/runs/2026-12-30-123028-dev.jsonl).
+
+| Dev (22 questions) | ours (hybrid) | langchain |
+|---|---|---|
+| correct (strict matcher) | **0.91** (20) | 0.86 (19) |
+| cited at least one right place | 0.95 | **1.00** |
+| gave up wrongly ("not found") | **0** | 1 (q32) |
+| failed the citation or figure check | **0** | 1 (q25) |
+| unanswerable: said "not found" (5) | 5 of 5 | 5 of 5 |
+| right in substance, read by hand | **22 of 22** | 21 of 22 |
+| right **and** shown to the user | **22 of 22** | 20 of 22 |
+
+Better search scores did not give better answers here. The results that changed:
+
+- **q04: LangChain is better.** It finds the 2024 speech's Student Loan Scheme, which our search
+  leaves outside the model's 20 passages. (Our answer, from the 2026 documents, is also right.)
+- **q25: right, but refused by our figure check.** The answer dates a list of food prices to "early
+  2024" and cites source 6. The date is in the passage before it (source 2, same page): the
+  500-character split separated the list from its date, and the answer cited only the list.
+- **q32: "not found" without a call**, because its best similarity (0.467) is just under a threshold
+  chosen on our passages, as section 1 predicted.
+- **q23** is the usual false negative of the strict matcher, for both ("rise by about 60%").
+- In q10 and q17 LangChain's answer tells the reader that its excerpt is cut off: another effect of
+  splitting by characters. Our passages end at sentence ends.
+
+These are single runs, and one question is worth 0.05, so the difference is small.
+
+### Timing, and a question LangChain missed (2 calls, estimated at US$0.08)
+
+"How much is allocated to defence and security in the 2026 budget?", the whole command from start to
+finish, once each: ours 20.9 s, LangChain 21.5 s. No real difference: starting up and the model take
+nearly all of it.
+
+The answers did differ. Ours gave the right figure (5.41 trillion naira, 2026 speech). **LangChain said
+"not found".** The passage is 7th in our search and 42nd in LangChain's, so the model never saw it.
+LangChain's vector search ranks it 18th, but its BM25 doesn't have it in its first 100: that BM25
+doesn't lower-case words, so "defence" in the question doesn't match "Defence" in the speech. This is
+one question outside the golden set, picked to time the commands, so it isn't in the scores; it shows
+a weakness that the 22 dev questions don't.
