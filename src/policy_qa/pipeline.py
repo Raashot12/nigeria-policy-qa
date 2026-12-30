@@ -35,7 +35,9 @@ from policy_qa.ingest.html_loader import HtmlLoader
 from policy_qa.ingest.pdf_loader import PdfLoader
 from policy_qa.ingest.tabular import load_budget, load_year_facts
 from policy_qa.ingest.text_loader import TextLoader
+from policy_qa.retrieval.bm25 import BM25Retriever
 from policy_qa.retrieval.embeddings import SentenceTransformerEmbedder
+from policy_qa.retrieval.hybrid import HybridRetriever
 from policy_qa.retrieval.keyword import KeywordRetriever
 from policy_qa.retrieval.semantic import SemanticRetriever
 from policy_qa.retrieval.vector_store import NumpyVectorStore
@@ -53,7 +55,8 @@ SOURCES_FILE = "sources.csv"
 CHUNKS_FILE = "chunks.jsonl"
 MANIFEST_FILE = "manifest.json"
 
-Backend = Literal["semantic", "keyword"]
+Backend = Literal["semantic", "keyword", "bm25", "hybrid"]
+BACKENDS: tuple[Backend, ...] = ("keyword", "semantic", "bm25", "hybrid")
 
 # Bump when cleaning, chunking or the index files change, so every older index is out of date.
 INDEX_FORMAT = 1
@@ -226,12 +229,23 @@ def load_index(settings: Settings) -> LoadedIndex:
 
 
 def retriever_for(index: LoadedIndex, backend: Backend) -> Retriever:
-    """The semantic retriever, or Stage 1's keyword retriever over the same passages."""
+    """A retriever over the index's passages.
+
+    ``semantic`` (meaning), ``keyword`` (Stage 1's share of words), ``bm25`` (keywords, rare
+    words counting more) or ``hybrid`` (semantic and BM25 merged by rank fusion). The keyword
+    methods are built in memory from the saved passages; semantic is never re-embedded.
+    """
     if backend == "semantic":
         return index.semantic
-    keyword = KeywordRetriever()
-    keyword.index(index.chunks)
-    return keyword
+    if backend == "keyword":
+        keyword = KeywordRetriever()
+        keyword.index(index.chunks)
+        return keyword
+    bm25 = BM25Retriever()
+    bm25.index(index.chunks)
+    if backend == "bm25":
+        return bm25
+    return HybridRetriever({"semantic": index.semantic, "bm25": bm25})
 
 
 def find(question: str, k: int, backend: Backend, settings: Settings) -> list[SearchHit]:
@@ -278,9 +292,12 @@ def ask(question: str, settings: Settings) -> Answer:
     if not tokenize(question):
         raise QueryError(f"The question has no words to search for: {question!r}")
     index = load_index(settings)
-    hits = index.semantic.search(question, k=settings.answer_passages)
-    if not hits or hits[0].score < settings.answer_min_similarity:
-        return Answer(question, NOT_FOUND, (), tuple(hits), "not_found")
+    # The "not found" threshold always uses the best semantic similarity: other methods' scores
+    # (BM25 sums, rank-fusion scores) aren't on the same 0-1 scale.
+    best = index.semantic.search(question, k=1)
+    if not best or best[0].score < settings.answer_min_similarity:
+        return Answer(question, NOT_FOUND, (), tuple(best), "not_found")
+    hits = retriever_for(index, settings.search_method).search(question, k=settings.answer_passages)
 
     prompt = build_prompt(question, hits, index.titles, index.formats)
     reply = make_llm(settings).generate(prompt, max_tokens=ANSWER_MAX_TOKENS)

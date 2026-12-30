@@ -264,3 +264,33 @@ def test_model_that_cannot_load_is_an_error_not_a_traceback(
     monkeypatch.setattr(pipeline, "make_embedder", lambda settings: Broken())
     code, output = find("schools")
     assert code == 1 and output.startswith("Error: could not load the embedding model")
+
+
+# --- hybrid search: choosing the method ---------------------------------------------------------
+
+
+def test_find_method_bm25_and_hybrid(data_dir: Path) -> None:
+    index_ok()
+    first = find("bridges repaired", "--method", "bm25")[1].splitlines()[0]
+    assert "Sample budget report, page 4" in first and "[bm25 matched: bridges, repaired]" in first
+    first = find("bridges repaired", "--method", "hybrid")[1].splitlines()[0]
+    assert "Sample budget report, page 4" in first and "bm25 #1" in first
+
+
+def test_find_method_keyword_matches_the_old_flag(data_dir: Path) -> None:
+    index_ok()
+    assert find("bridges", "--method", "keyword")[1] == find("bridges", "--keyword")[1]
+
+
+def test_find_bad_method(data_dir: Path) -> None:
+    index_ok()
+    code, output = find("bridges", "--method", "fuzzy")
+    assert code == 1 and output.startswith("Error:")
+
+
+@pytest.mark.parametrize("method", ["semantic", "keyword", "bm25", "hybrid"])
+def test_find_question_without_words_errors_for_every_method(data_dir: Path, method: str) -> None:
+    """Review Focus 2."""
+    index_ok()
+    code, output = find("???", "--method", method)
+    assert code == 1 and output.startswith("Error:")

@@ -102,3 +102,18 @@ def test_llm_settings_do_not_touch_the_manifest(monkeypatch: pytest.MonkeyPatch)
     ]:
         monkeypatch.setenv(f"POLICY_QA_{name}", value)
     assert pipeline._manifest(Settings(_env_file=None), []) == before  # type: ignore[call-arg]
+
+
+def test_search_method_default_and_choices(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert Settings(_env_file=None).search_method == "semantic"  # type: ignore[call-arg]
+    monkeypatch.setenv("POLICY_QA_SEARCH_METHOD", "fuzzy")
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)  # type: ignore[call-arg]
+
+
+def test_search_method_does_not_touch_the_manifest(monkeypatch: pytest.MonkeyPatch) -> None:
+    from policy_qa import pipeline
+
+    before = pipeline._manifest(Settings(_env_file=None), [])  # type: ignore[call-arg]
+    monkeypatch.setenv("POLICY_QA_SEARCH_METHOD", "hybrid")
+    assert pipeline._manifest(Settings(_env_file=None), []) == before  # type: ignore[call-arg]

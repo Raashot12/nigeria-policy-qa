@@ -136,17 +136,26 @@ def index() -> None:
 def find(
     question: Annotated[str, typer.Argument(help="A question or topic, in your own words.")],
     k: Annotated[int, typer.Option("--k", help="Maximum number of passages.")] = 5,
+    method: Annotated[
+        str | None,
+        typer.Option("--method", help="semantic, bm25, hybrid or keyword (default: the setting)."),
+    ] = None,
     keyword: Annotated[
-        bool, typer.Option("--keyword", help="Use Stage 1's keyword search instead, to compare.")
+        bool, typer.Option("--keyword", help="Same as --method keyword (Stage 1's search).")
     ] = False,
 ) -> None:
-    """Find the passages of the document library that best match QUESTION, by meaning.
+    """Find the passages of the document library that best match QUESTION.
 
-    Each result shows its similarity score, the document and the page it comes from.
+    Each result shows its score, the document and the page it comes from; bm25 and hybrid
+    results also say why they were found.
     """
     try:
-        loaded = pipeline.load_index(get_settings())
-        backend: pipeline.Backend = "keyword" if keyword else "semantic"
+        settings = get_settings()
+        chosen = "keyword" if keyword else (method or settings.search_method)
+        if chosen not in pipeline.BACKENDS:
+            raise QueryError(f"--method must be semantic, bm25, hybrid or keyword, not {chosen!r}")
+        loaded = pipeline.load_index(settings)
+        backend = chosen
         hits = pipeline.retriever_for(loaded, backend).search(question, k=k)
     except PolicyQAError as error:
         raise _fail(error) from error
@@ -157,7 +166,8 @@ def find(
     for rank, hit in enumerate(hits, start=1):
         doc_id = hit.chunk.doc_id
         where = "web page" if loaded.formats[doc_id] == "html" else f"page {hit.chunk.page}"
-        typer.echo(f"{rank}. ({hit.score:.2f})  {_ascii(loaded.titles[doc_id])}, {where}")
+        why = f"  [{_ascii(hit.explanation)}]" if backend in ("bm25", "hybrid") else ""
+        typer.echo(f"{rank}. ({hit.score:.2f})  {_ascii(loaded.titles[doc_id])}, {where}{why}")
         typer.echo(
             textwrap.fill(
                 _ascii(hit.chunk.text), width=96, initial_indent="   ", subsequent_indent="   "
@@ -169,7 +179,10 @@ def find(
 @app.command("eval")
 def eval_command(
     retriever: Annotated[
-        str, typer.Option("--retriever", help="keyword, semantic, or both (side by side).")
+        str,
+        typer.Option(
+            "--retriever", help="keyword, semantic, bm25, hybrid, both or all (side by side)."
+        ),
     ] = "both",
     split: Annotated[
         str, typer.Option("--split", help="dev (for improving), or test (the final check).")
@@ -202,11 +215,17 @@ def eval_command(
     choices: dict[str, list[pipeline.Backend]] = {
         "keyword": ["keyword"],
         "semantic": ["semantic"],
+        "bm25": ["bm25"],
+        "hybrid": ["hybrid"],
         "both": ["keyword", "semantic"],
+        "all": list(pipeline.BACKENDS),
     }
     try:
         if retriever not in choices:
-            raise QueryError(f"--retriever must be keyword, semantic or both, not {retriever!r}")
+            raise QueryError(
+                "--retriever must be keyword, semantic, bm25, hybrid, both or all, "
+                f"not {retriever!r}"
+            )
         reports = evaluate(get_settings(), choices[retriever], split)
     except PolicyQAError as error:
         raise _fail(error) from error

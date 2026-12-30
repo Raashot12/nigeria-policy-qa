@@ -162,3 +162,28 @@ def test_ask_strips_markdown_and_wraps_and_sorts_sources(
     assert all(len(line) <= 96 for line in lines)
     numbered = [line[:3] for line in lines[lines.index("Sources:") + 1 :] if line.startswith("[")]
     assert numbered == ["[1]", "[2]"]
+
+
+def test_ask_uses_search_method(data_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """With BM25, only passages containing the words are sent: here just page 4."""
+    llm = use_llm(monkeypatch, FakeLLM("x [1]."))
+    monkeypatch.setenv("POLICY_QA_SEARCH_METHOD", "bm25")
+    get_settings.cache_clear()
+    index_and_ask("bridges repaired")
+    sources = [
+        line for line in llm.prompts[0].splitlines() if line[:1] == "[" and "] Sample" in line
+    ]
+    assert sources == ["[1] Sample budget report, page 4"]
+
+
+def test_ask_hybrid_below_semantic_threshold_is_not_found_without_a_call(
+    data_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Review Focus 4: BM25 finds the words, but the semantic threshold still decides."""
+    llm = use_llm(monkeypatch, FakeLLM("x [1]."))
+    monkeypatch.setenv("POLICY_QA_SEARCH_METHOD", "hybrid")
+    monkeypatch.setenv("POLICY_QA_ANSWER_MIN_SIMILARITY", "0.99")
+    get_settings.cache_clear()
+    code, output = index_and_ask("bridges repaired")
+    assert (code, output.strip()) == (0, "Not found in the provided documents.")
+    assert llm.prompts == []

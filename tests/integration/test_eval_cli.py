@@ -104,3 +104,9 @@ def test_eval_before_index(data_dir: Path) -> None:
 def test_eval_output_is_ascii(data_dir: Path) -> None:
     run("index")
     assert run("eval", "--details")[1].isascii()
+
+
+def test_eval_retriever_all_prints_four_rows(data_dir: Path) -> None:
+    run("index")
+    lines = run("eval", "--retriever", "all")[1].splitlines()
+    assert [line.split()[0] for line in lines[1:5]] == ["keyword", "semantic", "bm25", "hybrid"]

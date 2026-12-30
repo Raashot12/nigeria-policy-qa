@@ -17,6 +17,29 @@ def questions() -> list[GoldenQuestion]:
     return load_golden(ROOT / "data" / "eval" / "golden_qa.jsonl", sources)
 
 
+@pytest.fixture(scope="module")
+def real_pages() -> dict[str, list[str]]:
+    """Each library document's cleaned page texts (spaces tidied), read once for this file:
+    reading the PDFs takes most of a minute. Skips the tests that use it when the documents
+    haven't been downloaded (scripts/fetch_corpus.py)."""
+    import re
+
+    from policy_qa.ingest.html_loader import HtmlLoader
+    from policy_qa.ingest.pdf_loader import PdfLoader
+    from policy_qa.text.cleaning import clean_pages
+
+    raw = ROOT / "data" / "raw" / "corpus"
+    sources = {e.doc_id: e for e in load_sources(ROOT / "data" / "corpus" / "sources.csv")}
+    if not all((raw / e.filename).is_file() for e in sources.values()):
+        pytest.skip("the library documents aren't downloaded (scripts/fetch_corpus.py)")
+    pages: dict[str, list[str]] = {}
+    for doc_id, entry in sources.items():
+        loader = PdfLoader() if entry.format == "pdf" else HtmlLoader()
+        doc = clean_pages(loader.load(raw / entry.filename))
+        pages[doc_id] = [re.sub(r"\s+", " ", page.text) for page in doc.pages]
+    return pages
+
+
 def test_at_least_30_questions(questions: list[GoldenQuestion]) -> None:
     assert len(questions) >= 30
 
@@ -34,28 +57,11 @@ def test_about_a_third_are_kept_back(questions: list[GoldenQuestion]) -> None:
     assert 0.30 <= share <= 0.40
 
 
-def test_every_page_holding_the_evidence_is_accepted(questions: list[GoldenQuestion]) -> None:
-    """If a document repeats a fact on another page, finding that page must count as right.
-
-    Needs the real documents (not in git): skipped when they haven't been downloaded.
-    """
-    import re
-
-    from policy_qa.ingest.html_loader import HtmlLoader
-    from policy_qa.ingest.pdf_loader import PdfLoader
-    from policy_qa.text.cleaning import clean_pages
-
-    raw = ROOT / "data" / "raw" / "corpus"
-    sources = {e.doc_id: e for e in load_sources(ROOT / "data" / "corpus" / "sources.csv")}
-    if not all((raw / e.filename).is_file() for e in sources.values()):
-        pytest.skip("the library documents aren't downloaded (scripts/fetch_corpus.py)")
-
-    pages: dict[str, list[str]] = {}
-    for doc_id, entry in sources.items():
-        loader = PdfLoader() if entry.format == "pdf" else HtmlLoader()
-        doc = clean_pages(loader.load(raw / entry.filename))
-        pages[doc_id] = [re.sub(r"\s+", " ", page.text) for page in doc.pages]
-
+def test_every_page_holding_the_evidence_is_accepted(
+    questions: list[GoldenQuestion], real_pages: dict[str, list[str]]
+) -> None:
+    """If a document repeats a fact on another page, finding that page must count as right."""
+    pages = real_pages
     unlisted = {
         q.id: [n for n, text in enumerate(pages[q.doc_id], 1) if q.evidence in text]
         for q in questions
@@ -77,28 +83,11 @@ def test_every_golden_question_has_an_answer(questions: list[GoldenQuestion]) ->
     assert [q.id for q in questions if not q.answer.strip()] == []
 
 
-def test_every_answer_is_on_its_page(questions: list[GoldenQuestion]) -> None:
-    """At least one wording of each expected answer is on an expected page.
-
-    Needs the real documents (not in git): skipped when they haven't been downloaded.
-    """
-    import re
-
-    from policy_qa.ingest.html_loader import HtmlLoader
-    from policy_qa.ingest.pdf_loader import PdfLoader
-    from policy_qa.text.cleaning import clean_pages
-
-    raw = ROOT / "data" / "raw" / "corpus"
-    sources = {e.doc_id: e for e in load_sources(ROOT / "data" / "corpus" / "sources.csv")}
-    if not all((raw / e.filename).is_file() for e in sources.values()):
-        pytest.skip("the library documents aren't downloaded (scripts/fetch_corpus.py)")
-    pages: dict[str, list[str]] = {}
-    for doc_id, entry in sources.items():
-        loader = PdfLoader() if entry.format == "pdf" else HtmlLoader()
-        pages[doc_id] = [
-            _normal(re.sub(r"\s+", " ", p.text))
-            for p in clean_pages(loader.load(raw / entry.filename)).pages
-        ]
+def test_every_answer_is_on_its_page(
+    questions: list[GoldenQuestion], real_pages: dict[str, list[str]]
+) -> None:
+    """At least one wording of each expected answer is on an expected page."""
+    pages = real_pages
     from policy_qa.evaluation.answers import contains_answer
 
     missing = [
