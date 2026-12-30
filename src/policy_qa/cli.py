@@ -147,7 +147,7 @@ def find(
     k: Annotated[int, typer.Option("--k", help="Maximum number of passages.")] = 5,
     method: Annotated[
         str | None,
-        typer.Option("--method", help="semantic, bm25, hybrid or keyword (default: the setting)."),
+        typer.Option("--method", help="semantic, bm25, hybrid, keyword or langchain."),
     ] = None,
     keyword: Annotated[
         bool, typer.Option("--keyword", help="Same as --method keyword (Stage 1's search).")
@@ -161,8 +161,10 @@ def find(
     try:
         settings = get_settings()
         chosen = "keyword" if keyword else (method or settings.search_method)
-        if chosen not in pipeline.BACKENDS:
-            raise QueryError(f"--method must be semantic, bm25, hybrid or keyword, not {chosen!r}")
+        if chosen not in (*pipeline.BACKENDS, "langchain"):
+            raise QueryError(
+                f"--method must be semantic, bm25, hybrid, keyword or langchain, not {chosen!r}"
+            )
         loaded = pipeline.load_index(settings)
         backend = chosen
         hits = pipeline.retriever_for(loaded, backend).search(question, k=k)
@@ -175,7 +177,7 @@ def find(
     for rank, hit in enumerate(hits, start=1):
         doc_id = hit.chunk.doc_id
         where = "web page" if loaded.formats[doc_id] == "html" else f"page {hit.chunk.page}"
-        why = f"  [{_ascii(hit.explanation)}]" if backend in ("bm25", "hybrid") else ""
+        why = f"  [{_ascii(hit.explanation)}]" if backend in ("bm25", "hybrid", "langchain") else ""
         typer.echo(f"{rank}. ({hit.score:.2f})  {_ascii(loaded.titles[doc_id])}, {where}{why}")
         typer.echo(
             textwrap.fill(
@@ -190,7 +192,7 @@ def eval_command(
     retriever: Annotated[
         str,
         typer.Option(
-            "--retriever", help="keyword, semantic, bm25, hybrid, both or all (side by side)."
+            "--retriever", help="keyword, semantic, bm25, hybrid, langchain, both or all."
         ),
     ] = "both",
     split: Annotated[
@@ -215,7 +217,8 @@ def eval_command(
 ) -> None:
     """Score search on the golden questions (recall@5 and MRR), or with --answers, the answers.
 
-    recall@5 is the share of questions whose right page is in the top 5 results; MRR is the
+    recall@5 is the share of questions whose right page is in the top 5 results, recall@20 in the
+    top 20 (the passages the model reads); MRR is the
     average of 1/rank of the first right result (1.0 = always first).
     """
     if answers:
@@ -227,22 +230,27 @@ def eval_command(
         "bm25": ["bm25"],
         "hybrid": ["hybrid"],
         "both": ["keyword", "semantic"],
+        "langchain": ["langchain"],
         "all": list(pipeline.BACKENDS),
     }
     try:
         if retriever not in choices:
             raise QueryError(
-                "--retriever must be keyword, semantic, bm25, hybrid, both or all, "
+                "--retriever must be keyword, semantic, bm25, hybrid, langchain, both or all, "
                 f"not {retriever!r}"
             )
-        reports = evaluate(get_settings(), choices[retriever], split)
+        settings = get_settings()
+        if pipeline.has_langchain_index(settings):
+            choices["all"].append("langchain")
+        reports = evaluate(settings, choices[retriever], split)
     except PolicyQAError as error:
         raise _fail(error) from error
 
-    typer.echo(f"{'Retriever':<12}{'Questions':<9}{'recall@5':>10}{'MRR':>7}")
+    typer.echo(f"{'Retriever':<12}{'Questions':<9}{'recall@5':>10}{'recall@20':>11}{'MRR':>7}")
     for report in reports:
         typer.echo(
-            f"{report.name:<12}{report.questions:>9}{report.recall_at_5:>10.2f}{report.mrr:>7.2f}"
+            f"{report.name:<12}{report.questions:>9}{report.recall_at_5:>10.2f}"
+            f"{report.recall_at_20:>11.2f}{report.mrr:>7.2f}"
         )
     if not details:
         return

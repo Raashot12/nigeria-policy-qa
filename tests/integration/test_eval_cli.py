@@ -14,7 +14,7 @@ from policy_qa.config import get_settings
 from tests.fakes import FakeEmbedder
 
 runner = CliRunner()
-HEADER = "Retriever   Questions  recall@5    MRR"
+HEADER = "Retriever   Questions  recall@5  recall@20    MRR"
 
 
 @pytest.fixture
@@ -52,7 +52,8 @@ def test_eval_both_retrievers_on_dev(data_dir: Path) -> None:
     assert lines[0] == HEADER
     assert [line.split()[0] for line in lines[1:3]] == ["keyword", "semantic"]
     for line in lines[1:3]:
-        name, questions, recall, mrr = line.split()
+        name, questions, recall, recall_20, mrr = line.split()
+        assert float(recall_20) >= float(recall)
         assert questions == "3"  # q1, q2, q4 are dev
         assert len(recall.split(".")[1]) == 2 and len(mrr.split(".")[1]) == 2
 
