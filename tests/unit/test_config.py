@@ -46,6 +46,7 @@ def test_settings_derive_paths_from_data_dir(monkeypatch: pytest.MonkeyPatch) ->
     assert s.corpus_dir == Path("/x/corpus")
     assert s.raw_corpus_dir == Path("/x/raw/corpus")
     assert s.golden_path == Path("/x/eval/golden_qa.jsonl")
+    assert s.not_found_path == Path("/x/eval/not_found.jsonl")
 
 
 def test_search_settings_defaults() -> None:
