@@ -117,3 +117,56 @@ def test_bad_also_entries(
 ) -> None:
     with pytest.raises(DataValidationError, match=rf"line 1: .*{message}"):
         load_golden(write(tmp_path, {**GOOD, "also": also}), sources)
+
+
+# --- part 2: expected answers and unanswerable questions ---------------------------------------
+
+
+def test_answer_field_is_read(tmp_path: Path, sources: list[SourceEntry]) -> None:
+    (question,) = load_golden(write(tmp_path, {**GOOD, "answer": "6.11 trillion"}), sources)
+    assert question.answer == "6.11 trillion"
+
+
+def test_answer_is_optional(tmp_path: Path, sources: list[SourceEntry]) -> None:
+    assert load_golden(write(tmp_path, GOOD), sources)[0].answer == ""
+
+
+def write_not_found(tmp_path: Path, *entries: object) -> Path:
+    p = tmp_path / "not_found.jsonl"
+    lines = [e if isinstance(e, str) else json.dumps(e) for e in entries]
+    p.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return p
+
+
+NF = {"id": "n01", "question": "What is the 2027 police budget?", "split": "dev"}
+
+
+def test_load_not_found(tmp_path: Path) -> None:
+    from policy_qa.evaluation.dataset import NotFoundQuestion, load_not_found
+
+    loaded = load_not_found(write_not_found(tmp_path, NF, {**NF, "id": "n02", "split": "test"}))
+    assert loaded[0] == NotFoundQuestion("n01", "What is the 2027 police budget?", "dev")
+    assert [q.split for q in loaded] == ["dev", "test"]
+
+
+@pytest.mark.parametrize(
+    ("bad", "message"),
+    [
+        ({k: v for k, v in NF.items() if k != "question"}, "missing field.*question"),
+        ({**NF, "split": "train"}, "split"),
+        ({**NF, "id": "q01"}, "id must start with n"),
+        ("{not json", "not valid JSON"),
+    ],
+)
+def test_bad_not_found_entries(tmp_path: Path, bad: object, message: str) -> None:
+    from policy_qa.evaluation.dataset import load_not_found
+
+    with pytest.raises(DataValidationError, match=rf"line 1: .*{message}"):
+        load_not_found(write_not_found(tmp_path, bad))
+
+
+def test_not_found_duplicate_id(tmp_path: Path) -> None:
+    from policy_qa.evaluation.dataset import load_not_found
+
+    with pytest.raises(DataValidationError, match="line 2: duplicate id n01"):
+        load_not_found(write_not_found(tmp_path, NF, NF))

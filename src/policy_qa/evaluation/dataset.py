@@ -31,6 +31,7 @@ class GoldenQuestion:
     evidence: str
     split: Split
     also: tuple[tuple[str, tuple[int, ...]], ...] = ()  # other (doc_id, pages) with the answer
+    answer: str = ""  # a short string a correct written answer must contain (part 2)
 
 
 def load_golden(path: Path, sources: Sequence[SourceEntry]) -> list[GoldenQuestion]:
@@ -94,6 +95,7 @@ def _question(line: str, page_counts: dict[str, int], where: str) -> GoldenQuest
         evidence=str(entry["evidence"]),
         split=cast(Split, entry["split"]),
         also=also,
+        answer=str(entry.get("answer", "")),
     )
 
 
@@ -109,3 +111,49 @@ def _pages(pages: Any, doc_id: Any, page_counts: dict[str, int], where: str) -> 
                 f"{where}: page {page} is outside {doc_id} ({page_counts[doc_id]} pages)"
             )
     return tuple(pages)
+
+
+@dataclass(frozen=True)
+class NotFoundQuestion:
+    """A question the library cannot answer: the right reply is "Not found" (part 2)."""
+
+    id: str
+    question: str
+    split: Split
+
+
+def load_not_found(path: Path) -> list[NotFoundQuestion]:
+    """Read the unanswerable questions (``data/eval/not_found.jsonl``), in file order.
+
+    Each line has ``id`` (starting with ``n``, so it never clashes with a golden ``q`` id),
+    ``question`` and ``split``. Raises ``DataValidationError`` naming the line for invalid JSON, a
+    missing field, an empty question, a bad id or split, or a repeated id.
+    """
+    if not path.is_file():
+        raise DataValidationError(f"File not found: {path}")
+    questions: list[NotFoundQuestion] = []
+    seen: set[str] = set()
+    for number, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), start=1):
+        if not line.strip():
+            continue
+        where = f"{path.name} line {number}"
+        try:
+            entry: Any = json.loads(line)
+        except json.JSONDecodeError as error:
+            raise DataValidationError(f"{where}: not valid JSON ({error.msg})") from None
+        missing = [field for field in ("id", "question", "split") if field not in entry]
+        if missing:
+            raise DataValidationError(f"{where}: missing field(s): {', '.join(missing)}")
+        if not str(entry["id"]).startswith("n"):
+            raise DataValidationError(f"{where}: id must start with n, not {entry['id']!r}")
+        if not str(entry["question"]).strip():
+            raise DataValidationError(f"{where}: the question is empty")
+        if entry["split"] not in ("dev", "test"):
+            raise DataValidationError(f"{where}: split must be dev or test, not {entry['split']!r}")
+        if entry["id"] in seen:
+            raise DataValidationError(f"{where}: duplicate id {entry['id']}")
+        seen.add(entry["id"])
+        questions.append(
+            NotFoundQuestion(str(entry["id"]), str(entry["question"]), cast(Split, entry["split"]))
+        )
+    return questions
