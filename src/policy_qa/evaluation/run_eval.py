@@ -13,7 +13,8 @@ from policy_qa.evaluation.dataset import GoldenQuestion, load_golden
 from policy_qa.evaluation.metrics import first_correct_rank, mrr, recall_at_k
 from policy_qa.ingest.corpus import load_sources
 
-SEARCH_DEPTH = 10  # results fetched per question: MRR counts ranks up to 10
+SEARCH_DEPTH = 20  # results fetched per question: as many passages as `ask` gives the model
+MRR_CUTOFF = 10  # MRR counts ranks up to 10
 SHOWN_PER_MISS = 3  # results kept to show what was found instead
 
 
@@ -32,6 +33,7 @@ class EvalReport:
     name: str
     questions: int
     recall_at_5: float
+    recall_at_20: float
     mrr: float
     misses: list[Miss] = field(default_factory=list)
 
@@ -52,7 +54,8 @@ def run_eval(retriever: Retriever, questions: Sequence[GoldenQuestion], *, name:
         name=name,
         questions=len(questions),
         recall_at_5=recall_at_k(ranks, k=5),
-        mrr=mrr(ranks, cutoff=SEARCH_DEPTH),
+        recall_at_20=recall_at_k(ranks, k=SEARCH_DEPTH),
+        mrr=mrr(ranks, cutoff=MRR_CUTOFF),
         misses=misses,
     )
 

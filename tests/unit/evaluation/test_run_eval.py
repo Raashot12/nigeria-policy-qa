@@ -73,3 +73,15 @@ def test_semantic_search_on_the_fixture_library(
 def test_no_questions(questions: list[GoldenQuestion]) -> None:
     with pytest.raises(QueryError, match="no questions"):
         run_eval(FindsNothing(), [], name="empty")
+
+
+def test_recall_at_20_counts_ranks_beyond_the_top_5(questions: list[GoldenQuestion]) -> None:
+    """The model reads 20 passages, so rank 15 is useful to `ask` although recall@5 misses it."""
+
+    class RightAnswerAt15(AnswerKey):
+        def search(self, query: str, k: int = 5) -> list[SearchHit]:
+            wrong = [SearchHit(Chunk(f"w{i}", "other", "x", 0, 1, 1), 1.0, "") for i in range(14)]
+            return (wrong + super().search(query, k))[:k]
+
+    report = run_eval(RightAnswerAt15(questions), questions, name="late")
+    assert (report.recall_at_5, report.recall_at_20, report.mrr) == (0.0, 1.0, 0.0)

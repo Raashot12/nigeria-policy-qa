@@ -15,6 +15,7 @@ directly, so the order of steps is defined in exactly one place.
 """
 
 import importlib
+import importlib.util
 import json
 import logging
 from dataclasses import asdict, dataclass
@@ -55,7 +56,7 @@ SOURCES_FILE = "sources.csv"
 CHUNKS_FILE = "chunks.jsonl"
 MANIFEST_FILE = "manifest.json"
 
-Backend = Literal["semantic", "keyword", "bm25", "hybrid"]
+Backend = Literal["semantic", "keyword", "bm25", "hybrid", "langchain"]
 BACKENDS: tuple[Backend, ...] = ("keyword", "semantic", "bm25", "hybrid")
 
 # Bump when cleaning, chunking or the index files change, so every older index is out of date.
@@ -143,6 +144,7 @@ class LoadedIndex:
     semantic: SemanticRetriever
     titles: dict[str, str]
     formats: dict[str, str]
+    settings: Settings
 
 
 def make_embedder(settings: Settings) -> Embedder:
@@ -225,6 +227,7 @@ def load_index(settings: Settings) -> LoadedIndex:
         semantic=SemanticRetriever.from_index(make_embedder(settings), store, chunks),
         titles={entry.doc_id: entry.title for entry in sources},
         formats={entry.doc_id: entry.format for entry in sources},
+        settings=settings,
     )
 
 
@@ -234,7 +237,14 @@ def retriever_for(index: LoadedIndex, backend: Backend) -> Retriever:
     ``semantic`` (meaning), ``keyword`` (Stage 1's share of words), ``bm25`` (keywords, rare
     words counting more) or ``hybrid`` (semantic and BM25 merged by rank fusion). The keyword
     methods are built in memory from the saved passages; semantic is never re-embedded.
+    ``langchain`` is LangChain's hybrid search over its own index (Stage 3b).
     """
+    if backend == "langchain":
+        lc_index = langchain_part("index")
+        embeddings = lc_index.make_embeddings(index.settings)
+        store = lc_index.load_langchain_index(index.settings, embeddings)
+        retriever: Retriever = langchain_part("retriever").LangChainRetriever(store)
+        return retriever
     if backend == "semantic":
         return index.semantic
     if backend == "keyword":
@@ -301,6 +311,12 @@ def ask(question: str, settings: Settings) -> Answer:
 
 
 # --- Stage 3b: the LangChain version -------------------------------------------------------------
+
+
+def has_langchain_index(settings: Settings) -> bool:
+    """Whether ``policy-qa index --langchain`` has been run and LangChain is installed."""
+    built = (settings.index_dir / "langchain" / MANIFEST_FILE).is_file()
+    return built and importlib.util.find_spec("langchain_core") is not None
 
 
 def langchain_part(name: str) -> Any:
