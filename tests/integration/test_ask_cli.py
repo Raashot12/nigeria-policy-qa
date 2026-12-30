@@ -63,7 +63,8 @@ def test_ask_answered_prints_answer_and_only_cited_sources(
     assert "Sources:" in lines
     sources = lines[lines.index("Sources:") + 1 :]
     assert sources[0].endswith("Sample budget report, page 3")
-    assert sources[1].startswith("    ") and "Hospitals will receive new equipment" in sources[1]
+    excerpt = " ".join(line.strip() for line in sources[1:] if line.startswith("    "))
+    assert sources[1].startswith("    ") and "Hospitals will receive new equipment" in excerpt
     assert len([line for line in sources if line.startswith("[")]) == 1  # only what was cited
 
 
@@ -140,3 +141,18 @@ def test_ask_sends_answer_passages_sources(data_dir: Path, monkeypatch: pytest.M
     passages = len(pipeline.load_index(get_settings()).chunks)
     sent = [line for line in llm.prompts[0].splitlines() if line[:1] == "[" and "] Sample" in line]
     assert len(sent) == min(8, passages)
+
+
+def test_ask_strips_markdown_and_wraps_and_sorts_sources(
+    data_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Seen on the first real answer: **bold**, unwrapped excerpts, sources out of order."""
+    use_llm(monkeypatch, FakeLLM("The **main** point [2]. Another *point* [1]."))
+    code, output = index_and_ask("budget")
+    assert code == 0, output
+    assert "**" not in output and "*point*" not in output
+    assert "The main point [2]. Another point [1]." in output
+    lines = output.splitlines()
+    assert all(len(line) <= 96 for line in lines)
+    numbered = [line[:3] for line in lines[lines.index("Sources:") + 1 :] if line.startswith("[")]
+    assert numbered == ["[1]", "[2]"]

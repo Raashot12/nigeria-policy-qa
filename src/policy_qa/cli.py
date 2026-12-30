@@ -3,6 +3,7 @@
 A thin layer: parse arguments, call the pipeline, print results. No logic lives here.
 """
 
+import re
 import textwrap
 from pathlib import Path
 from typing import Annotated
@@ -242,23 +243,35 @@ def ask_command(
             typer.echo("")
         return
 
-    typer.echo(textwrap.fill(_ascii(answer.text), width=96))
+    typer.echo(textwrap.fill(_ascii(_plain(answer.text)), width=96))
     typer.echo("")
     typer.echo("Sources:")
-    for citation in answer.citations:
+    for citation in sorted(answer.citations, key=lambda c: c.number):
         excerpt = (
             citation.quote
             if len(citation.quote) <= EXCERPT_CHARS
             else (citation.quote[:EXCERPT_CHARS].rstrip() + "...")
         )
         typer.echo(f"[{citation.number}] {_where(loaded, citation.doc_id, citation.page)}")
-        typer.echo(textwrap.indent(_ascii(" ".join(excerpt.split())), "    "))
+        typer.echo(
+            textwrap.fill(
+                _ascii(" ".join(excerpt.split())),
+                width=96,
+                initial_indent="    ",
+                subsequent_indent="    ",
+            )
+        )
 
 
 def _where(loaded: pipeline.LoadedIndex, doc_id: str, page: int | None) -> str:
     """'<title>, page <p>', or '<title>, web page' for a web page, in ASCII."""
     where = "web page" if loaded.formats.get(doc_id) == "html" else f"page {page}"
     return f"{_ascii(loaded.titles.get(doc_id, doc_id))}, {where}"
+
+
+def _plain(text: str) -> str:
+    """Remove Markdown emphasis (**bold**, *italic*, __bold__) that a terminal would show raw."""
+    return re.sub(r"(\*\*|__|\*)(?=\S)(.+?)(?<=\S)\1", r"\2", text)
 
 
 def _wrap(text: str) -> str:
