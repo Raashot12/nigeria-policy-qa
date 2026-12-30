@@ -14,6 +14,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 Effort = Literal["low", "medium", "high", "xhigh", "max"]
+SearchMethod = Literal["semantic", "bm25", "hybrid"]
 
 
 class Settings(BaseSettings):
@@ -33,6 +34,10 @@ class Settings(BaseSettings):
     # right page higher for questions that name a year, but costs recall on the others, so it is
     # off by default (docs/eval/stage-3-part-1.md, section 5).
     passage_headers: bool = False
+
+    # Which search hands passages to `ask` and `eval --answers`: semantic (meaning), bm25 (keywords)
+    # or hybrid (both, merged). It doesn't change the search index.
+    search_method: SearchMethod = "semantic"
 
     # Stage 3 part 2: answers. None of these change the search index.
     llm_model: str = "claude-opus-5-5"  # the Claude model that writes answers
