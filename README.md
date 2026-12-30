@@ -290,7 +290,7 @@ The full story, with MRR and every experiment, is in
 ## Stage 3 part 2 demo
 
 **Ask a question in plain English and get a short answer that cites its sources, or an honest
-"Not found".** Search (part 1) hands the 20 closest passages to Claude, which answers only from them
+"Not found".** Search (hybrid, below) hands the 20 best passages to Claude, which answers only from them
 and cites each one as `[n]`. Every citation is checked against the passages that were sent before
 the answer is shown.
 
@@ -354,6 +354,33 @@ of guessing. The other (q23) was a right answer worded differently from the expe
 - **Privacy:** each question and its passages are sent to Anthropic. The passages come from public
   government documents.
 
+## Hybrid search
+
+**Search now combines two methods.** Meaning-based (semantic) search finds the same idea in
+different words. **BM25** keyword search finds rare, exact words such as "GIFMIS" or "not later
+than", and weighs a rare word more than a common one like "budget". Their two rankings are merged
+with **reciprocal rank fusion**: a passage scores `1/(60 + rank)` from each method that found it, so
+passages near the top of both lists win. Both are built by hand in `retrieval/bm25.py` and
+`retrieval/hybrid.py`.
+
+```powershell
+uv run policy-qa find "By what date must ministries submit their 2025 budgets online?" --k 3
+uv run policy-qa find "..." --method semantic   # or bm25, keyword, to compare
+uv run policy-qa eval --retriever all           # all four side by side (free)
+```
+
+Each hybrid result says why it was found, for example `[semantic #4, bm25 #1]`. Hybrid is the
+default for `find`, `ask` and `eval --answers`.
+
+| Answers, kept-back test questions (11) | semantic search | **hybrid search** |
+|---|---|---|
+| correct | 0.73 | **0.91** |
+| gave up wrongly ("not found") | 3 | **1** |
+| failed the citation or figure check | 0 | 0 |
+| unanswerable questions answered "Not found" | 3 of 3 | 3 of 3 |
+
+Details and the dev numbers: [docs/eval/hybrid-search.md](docs/eval/hybrid-search.md).
+
 ## How it works
 
 ```text
@@ -384,6 +411,7 @@ Stage 3:  PDFs, web pages ─► PdfLoader / HtmlLoader ─► clean_pages ─�
 | `text/chunking.py` | Cut pages into passages of whole sentences that never cross a page |
 | `retrieval/embeddings.py` | The MiniLM model: text to normalised vectors (loaded from the local copy) |
 | `retrieval/vector_store.py`, `retrieval/semantic.py` | Keep the vectors in a NumPy matrix; find the closest passages to a question |
+| `retrieval/bm25.py`, `retrieval/hybrid.py` | BM25 keyword search; merge rankings with reciprocal rank fusion (the default search) |
 | `generation/prompts.py`, `generation/llm.py` | The numbered-source prompt and its rules; the Claude client, with one-line errors |
 | `generation/answer.py` | Find the `[n]` citations and check each one against the passages that were sent |
 | `evaluation/` | The golden questions, recall@k and MRR, answer scoring, and the side-by-side tables |
@@ -403,7 +431,7 @@ uv run mypy src
 uv run lint-imports
 ```
 
-471 tests, 99% line coverage, on Ubuntu and Windows. None of them calls the paid Claude API: they use
+543 tests, 99% line coverage, on Ubuntu and Windows. None of them calls the paid Claude API: they use
 a scripted fake model. Two tests run only when asked: `uv run pytest -m slow` downloads the real
 embedding model, and `uv run pytest -m live` asks Claude Haiku one question (a fraction of a cent).
 
@@ -415,6 +443,7 @@ embedding model, and `uv run pytest -m live` asks Claude Haiku one question (a f
 - [Stage 2 notebook](notebooks/stage-2-budget-explorer.ipynb)
 - [Stage 3 part 1 design](docs/design/2026-12-28-stage-3-part-1-semantic-search-design.md), [plan](docs/plans/2026-12-29-stage-3-part-1-semantic-search.md) and [evaluation](docs/eval/stage-3-part-1.md)
 - [Stage 3 part 2 design](docs/design/2026-12-29-stage-3-part-2-answers-design.md), [plan](docs/plans/2026-12-30-stage-3-part-2-answers.md) and [evaluation](docs/eval/stage-3-part-2.md)
+- [Hybrid search design](docs/design/2026-12-30-hybrid-search-design.md), [plan](docs/plans/2026-12-30-hybrid-search.md) and [evaluation](docs/eval/hybrid-search.md)
 - Learning notes: [Stage 1](docs/learning-notes/stage-1.md), [Stage 2](docs/learning-notes/stage-2.md), [Stage 3 part 1](docs/learning-notes/stage-3-part-1.md), [Stage 3 part 2](docs/learning-notes/stage-3-part-2.md)
 - [Decision records](docs/decisions/)
 - Data sources: [budget tables](data/README.md), [document library](data/corpus/README.md)

@@ -60,7 +60,7 @@ def test_index_then_find(data_dir: Path) -> None:
     code, output = find("hospitals new equipment")
     assert code == 0, output
     first = output.splitlines()[0]
-    assert first.startswith("1. (") and first.endswith("Sample budget report, page 3")
+    assert first.startswith("1. (") and "Sample budget report, page 3" in first
 
 
 def test_find_shows_the_passage_indented(data_dir: Path) -> None:
@@ -92,7 +92,7 @@ def test_find_keyword_no_match(data_dir: Path) -> None:
 def test_find_web_page_shows_web_page(data_dir: Path) -> None:
     index_ok()
     first = find("security spending farmers")[1].splitlines()[0]
-    assert first.endswith("Sample budget speech, web page")
+    assert "Sample budget speech, web page" in first
 
 
 def test_find_before_index(data_dir: Path) -> None:

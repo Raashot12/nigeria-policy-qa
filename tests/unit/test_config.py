@@ -105,7 +105,7 @@ def test_llm_settings_do_not_touch_the_manifest(monkeypatch: pytest.MonkeyPatch)
 
 
 def test_search_method_default_and_choices(monkeypatch: pytest.MonkeyPatch) -> None:
-    assert Settings(_env_file=None).search_method == "semantic"  # type: ignore[call-arg]
+    assert Settings(_env_file=None).search_method == "hybrid"  # type: ignore[call-arg]
     monkeypatch.setenv("POLICY_QA_SEARCH_METHOD", "fuzzy")
     with pytest.raises(ValidationError):
         Settings(_env_file=None)  # type: ignore[call-arg]

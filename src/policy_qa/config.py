@@ -36,8 +36,9 @@ class Settings(BaseSettings):
     passage_headers: bool = False
 
     # Which search hands passages to `ask` and `eval --answers`: semantic (meaning), bm25 (keywords)
-    # or hybrid (both, merged). It doesn't change the search index.
-    search_method: SearchMethod = "semantic"
+    # or hybrid (both, merged). Hybrid won on the dev questions (docs/eval/hybrid-search.md).
+    # It doesn't change the search index.
+    search_method: SearchMethod = "hybrid"
 
     # Stage 3 part 2: answers. None of these change the search index.
     llm_model: str = "claude-opus-5-5"  # the Claude model that writes answers
