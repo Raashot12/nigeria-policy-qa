@@ -158,3 +158,41 @@ The final code review found that this record claims more than the scores measure
   a server timeout) could have been shown as an answer. Only a finished reply (`end_turn` or
   `stop_sequence`) is now accepted. None of the recorded runs had such a reply, since no answer
   showed signs of it, but nothing logged the stop reasons.
+
+
+## 7. Re-score with the stricter matcher and the figure check (2026-12-30, approved: 26 + 13 calls)
+
+After the final review, the owner approved two changes and one re-run of each split:
+- **The figure check.** An answer now counts as "answered" only if every number in it appears in a
+  passage it cites, in a cited document's title, or in the question. Otherwise it is
+  "unverified". A figure the model worked out itself fails, by design.
+- **The stricter matcher** (section 6).
+
+The test split was re-run only to report the corrected numbers. Nothing was tuned on it. Every answer
+is saved: [`data/eval/runs/2026-12-30-111201-dev.jsonl`](../../data/eval/runs/2026-12-30-111201-dev.jsonl)
+and [`data/eval/runs/2026-12-30-111408-test.jsonl`](../../data/eval/runs/2026-12-30-111408-test.jsonl).
+
+| Answers | Split | correct | cited at least one right place | not found | unverified (citation or figure check failed) |
+|---|---|---|---|---|---|
+| first scoring | dev | 0.95 | 1.00 | 0.05 | 0.00 |
+| **re-score** | **dev** | **0.91** (20 of 22) | **1.00** | 0.05 | **0.00** |
+| first scoring | test | 0.73 | 1.00 | 0.27 | 0.00 |
+| **re-score** | **test** | **0.73** (8 of 11) | **1.00** | 0.27 | **0.00** |
+
+| Unanswerable | dev | test |
+|---|---|---|
+| said "Not found" | 5 of 5 | 3 of 3 |
+
+What the re-score shows:
+- **Every figure in every answer was in a passage it cited.** The figure check flagged nothing in 39
+  answers.
+- **All 28 passing answers were read by hand** (from the saved files) and are genuinely right. Several
+  handle disagreements between documents openly. For example, q12 notes that the 2026 speech says
+  US$64.85 while the MTEF says US$64.90.
+- **q23 is a false negative of the stricter matcher.** The answer is right: the salary bill rises "by
+  about 60%" and "58.7%", citing the right page. But none of the expected wordings ("increase
+  significantly", …) is in it. The expected answer was **not** changed after reading the answer, so
+  the strict dev score stays 0.91. Read by hand it is 21 of 22.
+- **The test score is unchanged** (0.73), and its 3 misses are the same search misses.
+- **The q12 note matters:** the expected answer accepts the MTEF's 64.90, and the answer gave both
+  figures. When documents disagree, showing both with their sources is the honest answer.

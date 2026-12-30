@@ -328,17 +328,18 @@ can't answer:
 
 | | dev (22 questions) | test (11 kept-back questions) |
 |---|---|---|
-| correct answer | 0.95 | 0.73 |
+| correct answer | 0.91 | 0.73 |
 | cited at least one right place | 1.00 | 1.00 |
-| answers whose citations failed the check | 0 | 0 |
+| answers that failed the citation or figure check | 0 | 0 |
 | unanswerable questions answered "Not found" | 5 of 5 | 3 of 3 |
 
-(These were scored with a looser matcher than the one now in the code, so they may be a little
-high. The citation check confirms that every `[n]` points to a passage that was sent; it does not
-prove that each sentence is supported by its passage. See section 6 of the evaluation file.)
+An answer counts only if every `[n]` points to a passage that was sent **and** every figure in it
+appears in a passage it cites. The scoring matches whole numbers and words. All 28 passing answers
+were also read by hand, and every one of them is saved in `data/eval/runs/`. The checks don't prove
+that every sentence is supported by its passage, only that its citations and figures are.
 
-Every miss was a passage that search didn't find, and the model said "Not found" instead of
-guessing. Details, the experiment (8 vs 20 passages) and what to improve next are in
+Every miss but one was a passage that search didn't find, and the model said "Not found" instead
+of guessing. The other (q23) was a right answer worded differently from the expected one. Details, the experiment (8 vs 20 passages) and what to improve next are in
 [docs/eval/stage-3-part-2.md](docs/eval/stage-3-part-2.md).
 
 ### Using it yourself
