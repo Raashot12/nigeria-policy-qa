@@ -67,3 +67,20 @@ commitments as the objectives, which is the behaviour we want.
 
 So the model is not the weak link: search is. Improvements should target which passages reach the
 model.
+
+## 3. Experiment: more passages per question (2026-12-30, dev; approved run: 26 calls)
+
+One setting changed: `POLICY_QA_ANSWER_PASSAGES` from 8 to **20** (the owner's choice of option B).
+Each prompt is about twice as long, so each answer costs roughly twice as much (about US$0.70 for
+the run instead of US$0.39). The command's printed estimate still assumes 8 passages.
+
+| Dev questions | correct | cited right | not found | unverified | unanswerable: said not found |
+|---|---|---|---|---|---|
+| 8 passages (baseline) | 0.82 (18) | 0.95 | 0.14 | 0.00 | 1.00 |
+| **20 passages** | **0.95** (21) | **1.00** | 0.05 | 0.00 | **1.00** |
+
+- q02, q08 and q29 are now answered correctly: their passages ranked 9-20, out of reach at 8.
+- q07 is still "Not found": its passage isn't in the top 20, so this is a search problem that more
+  passages can't fix.
+- More passages didn't tempt the model into wrong-year or made-up answers: all 5 unanswerable
+  questions still got "Not found", and no answer was unverified.
