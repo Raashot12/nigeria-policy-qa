@@ -32,7 +32,7 @@ def test_citation_quote_is_the_passage() -> None:
 
 def test_bracketed_year_is_not_a_citation() -> None:
     """Review Focus 1: [2025] is a year, not citation 2025."""
-    answer = check_answer("q", "In the [2025] budget, security got more [1].", HITS)
+    answer = check_answer("What about 2025?", "In the [2025] budget, security got more [1].", HITS)
     assert answer.status == "answered"
     assert [c.number for c in answer.citations] == [1]
 
@@ -67,10 +67,61 @@ def test_not_found_followed_by_more_is_still_not_found() -> None:
 
 
 def test_answered_keeps_question_text_and_hits() -> None:
-    answer = check_answer("How much?", "  It is 6.11 trillion [1].  ", HITS)
+    answer = check_answer("How much?", "  It is passage number 1 [1].  ", HITS)
     assert answer.status == "answered"
     assert (answer.question, answer.text, answer.hits) == (
         "How much?",
-        "It is 6.11 trillion [1].",
+        "It is passage number 1 [1].",
         tuple(HITS),
     )
+
+
+# --- the figure check (after the final review): every number must be in a cited passage --------
+
+FIGURES = [
+    SearchHit(
+        Chunk("m:p32:c0", "m", "A benchmark price of US$75 per barrel for 2025.", 0, 1, 32), 0.7, ""
+    ),
+    SearchHit(
+        Chunk("m:p58:c0", "m", "The rate stays within N1514.38/US$ in 2026.", 0, 1, 58), 0.6, ""
+    ),
+    SearchHit(
+        Chunk("c:p27:c0", "c", "Submit by Wednesday 27th November, 2024.", 0, 1, 27), 0.5, ""
+    ),
+]
+TITLES = {"m": "2025-2027 MTEF", "c": "FGN 2025 Budget Call Circular"}
+
+
+def figures(text: str, question: str = "q") -> str:
+    return check_answer(question, text, FIGURES, titles=TITLES).status
+
+
+def test_every_number_in_a_cited_passage_is_answered() -> None:
+    assert figures("The 2025 benchmark is US$75.00 per barrel [1].") == "answered"
+
+
+def test_a_number_in_no_cited_passage_is_unverified() -> None:
+    assert figures("The benchmark is US$75 per barrel, up 20% [1].") == "unverified"
+
+
+def test_a_number_only_in_an_uncited_passage_is_unverified() -> None:
+    """N1514.38 is in passage 2, but the answer cites only passage 1."""
+    assert figures("It is US$75 per barrel, and the rate is N1,514.38 [1].") == "unverified"
+
+
+def test_formatting_differences_still_match() -> None:
+    assert figures("The rate is N1,514.38 per dollar [2].") == "answered"
+    assert figures("Submit by 27 November 2024 [3].") == "answered"  # "27th" in the passage
+
+
+def test_years_from_the_cited_title_and_the_question_are_allowed() -> None:
+    assert figures("The 2025-2027 MTEF gives US$75 [1].") == "answered"
+    assert figures("For 2025, US$75 [1].", question="What price for 2025?") == "answered"
+
+
+def test_citation_numbers_are_not_figures() -> None:
+    assert figures("It is US$75 [1].") == "answered"
+
+
+def test_without_titles_the_check_still_runs() -> None:
+    assert check_answer("q", "It is US$75 [1], up 20%.", FIGURES).status == "unverified"

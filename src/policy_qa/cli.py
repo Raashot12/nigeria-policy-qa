@@ -316,7 +316,10 @@ def ask_command(
         typer.echo(answer.text)
         return
     if answer.status == "unverified":
-        typer.echo("Could not produce a cited answer. The closest passages are:")
+        typer.echo(
+            "Could not produce an answer whose citations and figures check out. "
+            "The closest passages are:"
+        )
         for rank, hit in enumerate(answer.hits[:3], start=1):
             typer.echo(
                 f"{rank}. ({hit.score:.2f})  {_where(loaded, hit.chunk.doc_id, hit.chunk.page)}"
