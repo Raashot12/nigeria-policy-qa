@@ -84,3 +84,45 @@ the run instead of US$0.39). The command's printed estimate still assumes 8 pass
   passages can't fix.
 - More passages didn't tempt the model into wrong-year or made-up answers: all 5 unanswerable
   questions still got "Not found", and no answer was unverified.
+
+**Chosen setting: 20 passages** (owner's decision, 2026-12-30, from the dev numbers). It is now the
+default (`answer_passages` in `src/policy_qa/config.py`).
+
+## 4. Final check on the test questions (2026-12-30, run once; approved: 13 model calls)
+
+Settings: `claude-opus-5-5`, effort `medium`, 20 passages, threshold 0.47.
+
+| Answers | Split | Questions | correct | cited right | not found | unverified |
+|---|---|---|---|---|---|---|
+| 20 passages | dev | 22 | 0.95 | 1.00 | 0.05 | 0.00 |
+| 20 passages | **test** | 11 | **0.73** (8) | **1.00** | 0.27 (3) | **0.00** |
+
+| Unanswerable | Split | Questions | said not found |
+|---|---|---|---|
+| 20 passages | dev | 5 | 1.00 |
+| 20 passages | **test** | 3 | **1.00** |
+
+On the kept-back questions, 8 of 11 were answered correctly. Every answer cited the right place, and
+nothing was made up. The 3 misses are again **search misses**: the passage holding the answer
+wasn't among the 20 the model saw, so it rightly said "Not found".
+
+| Question | Rank of the passage with the answer |
+|---|---|
+| q03 ("the gap between spending and revenue planned for 2024", meaning the deficit) | not in the top 50 |
+| q06 (2025 national security allocation; the 2025 signing remarks) | not in the top 50 |
+| q27 (the date to submit 2025 budgets online) | 40 |
+
+## 5. What this part shows
+
+- **The answering step is safe.**
+  - Across 41 model answers (dev and test), not one was made up or wrongly cited.
+  - All 8 unanswerable questions, including wrong-year ones, got "Not found".
+  - The year rule held: given the 2026 security figure for a 2025 question, the model refused it.
+- **Search is the limit.** Every miss in both runs was a passage search didn't reach. The next
+  improvements belong in retrieval, each one measured:
+  - hybrid search (keyword + semantic), which would likely catch q27 ("GIFMIS", "not later than")
+    and other exact-word questions;
+  - a stronger embedding model, for plain-English questions like q03;
+  - smaller or page-aware passages for one-page web documents (q06, q08).
+- **The dev numbers flattered again** (0.95 vs 0.73), as in part 1: one more reason to keep test
+  questions back. With 11 test questions, one question is worth 0.09.
