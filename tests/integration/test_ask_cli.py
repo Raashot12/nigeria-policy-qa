@@ -187,3 +187,37 @@ def test_ask_hybrid_below_semantic_threshold_is_not_found_without_a_call(
     code, output = index_and_ask("bridges repaired")
     assert (code, output.strip()) == (0, "Not found in the provided documents.")
     assert llm.prompts == []
+
+
+# --- the LangChain backend when the optional extra isn't installed (Stage 3b, Review Focus 1) ----
+
+
+@pytest.fixture
+def no_langchain(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make every import of the LangChain corner fail as it does without the extra."""
+
+    def missing(name: str) -> None:
+        raise ModuleNotFoundError("No module named 'langchain_core'", name="langchain_core")
+
+    monkeypatch.setattr(pipeline.importlib, "import_module", missing)
+
+
+@pytest.mark.parametrize("command", [["ask", "schools"], ["find", "schools"]])
+def test_langchain_backend_without_the_extra_errors_cleanly(
+    data_dir: Path, no_langchain: None, monkeypatch: pytest.MonkeyPatch, command: list[str]
+) -> None:
+    monkeypatch.setenv("POLICY_QA_BACKEND", "langchain")
+    get_settings.cache_clear()
+    result = runner.invoke(app, command)
+    assert result.exit_code == 1
+    assert result.output.strip() == (
+        "Error: LangChain isn't installed: run uv sync --extra langchain"
+    )
+
+
+def test_handmade_still_works_without_the_extra(
+    data_dir: Path, no_langchain: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    use_llm(monkeypatch, FakeLLM("Hospitals will receive new equipment [1]."))
+    code, output = index_and_ask("hospitals new equipment")
+    assert code == 0, output

@@ -2,7 +2,6 @@
 
 import json
 from pathlib import Path
-from typing import Any
 
 import anthropic
 import httpx2
@@ -10,9 +9,6 @@ import pytest
 
 pytest.importorskip("langchain_core")
 
-from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, BaseMessage
-from langchain_core.outputs import ChatGeneration, ChatResult
 from langchain_core.vectorstores import InMemoryVectorStore
 
 from policy_qa.config import Settings
@@ -22,29 +18,10 @@ from policy_qa.generation.prompts import NOT_FOUND, build_prompt, format_sources
 from policy_qa.integrations.langchain import chain, index
 from policy_qa.integrations.langchain.retriever import LangChainRetriever
 from tests.fakes import FakeLangChainEmbeddings
+from tests.langchain_fakes import FakeChat
 
 TEXTS = {1: "Schools get 5 billion naira.", 3: "Hospitals get 7 billion naira {in total}."}
 CHUNKS = [Chunk(f"d:p{p}:lc0", "d", text, 0, len(text), p) for p, text in TEXTS.items()]
-
-
-class FakeChat(BaseChatModel):
-    """Gives one set reply, or raises one set error, and remembers every prompt it got."""
-
-    reply: Any = "Schools get 5 billion naira [1]."
-    stop_reason: str | None = "end_turn"
-    error: Any = None
-    prompts: list[str] = []
-
-    @property
-    def _llm_type(self) -> str:
-        return "fake"
-
-    def _generate(self, messages: list[BaseMessage], *args: Any, **kwargs: Any) -> ChatResult:
-        self.prompts.append(messages[0].text)
-        if self.error is not None:
-            raise self.error
-        message = AIMessage(self.reply, response_metadata={"stop_reason": self.stop_reason})
-        return ChatResult(generations=[ChatGeneration(message=message)])
 
 
 @pytest.fixture
