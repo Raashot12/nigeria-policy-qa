@@ -379,6 +379,8 @@ default for `find`, `ask` and `eval --answers`.
 | failed the citation or figure check | 0 | 0 |
 | unanswerable questions answered "Not found" | 3 of 3 | 3 of 3 |
 
+It's a small sample (11 questions, 2 of them changed), but consistent with the dev questions. Hybrid
+search did make one dev question worse (q04, whose right page fell out of the model's 20 passages).
 Details and the dev numbers: [docs/eval/hybrid-search.md](docs/eval/hybrid-search.md).
 
 ## How it works
