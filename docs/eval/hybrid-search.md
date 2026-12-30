@@ -43,3 +43,38 @@ figure check. Answers saved: [`data/eval/runs/2026-12-30-123028-dev.jsonl`](../.
 - **q23** is the same strict-matcher false negative as before (a right answer: "rise by about 60%").
 - No answer failed the citation or figure check, and every unanswerable question still got "not
   found". Hybrid search didn't make the model guess more.
+
+**Chosen default: hybrid** (owner's decision, 2026-12-30, from the dev numbers). It is now
+`search_method` in `src/policy_qa/config.py`.
+
+## 3. Final check on the test questions (2026-12-30, run once; approved: 13 model calls)
+
+Search only (free):
+
+| test (11) | recall@5 | MRR |
+|---|---|---|
+| keyword | 0.64 | 0.38 |
+| semantic | 0.73 | 0.40 |
+| bm25 | 0.64 | 0.39 |
+| **hybrid** | **0.73** | **0.56** |
+
+Answers (saved: [`data/eval/runs/2026-12-30-125513-test.jsonl`](../../data/eval/runs/2026-12-30-125513-test.jsonl)):
+
+| Test (11 questions) | semantic (part 2 re-score) | **hybrid** |
+|---|---|---|
+| correct (strict matcher) | 0.73 (8) | **0.91** (10) |
+| cited at least one right place | 1.00 | **1.00** |
+| gave up wrongly ("not found") | 0.27 (q03, q06, q27) | **0.09** (q03) |
+| failed the citation or figure check | 0.00 | 0.00 |
+| unanswerable: said "not found" (3) | 3 of 3 | **3 of 3** |
+
+- **q06 and q27 are fixed:**
+  - q06, the 2025 national security allocation, is ₦6.11 trillion from the 2025 signing remarks.
+    This is the question our very first real demo got wrong.
+  - q27, the online submission deadline, is Wednesday 27th November 2024, from page 27 of the Call
+    Circular.
+- **q03 is still missed.** "The gap between spending and revenue" never says "deficit". It is a
+  plain-English paraphrase that neither keyword nor meaning search connects here. A re-ranker model
+  or query rewriting (design option C) would be the next thing to measure.
+- **The gain held on questions never used for choosing**, unlike part 1, where test came in well
+  below dev. With 11 questions, one is worth 0.09, so this is a clear but small-sample result.
