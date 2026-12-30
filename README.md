@@ -11,7 +11,7 @@ then a deployed web app.
 |---|---|---|
 | 1 | Load, clean and split speeches; word statistics; explainable keyword search | ✅ Done |
 | 2 | Federal budget by ministry, 2024-2026, with pandas: rankings, changes, inflation, charts | ✅ Done |
-| 3 | Semantic search over official budget documents, measured against keyword search (part 1); answers with citations (part 2); a LangChain comparison (3b) | Part 1 ✅ Done, part 2 next |
+| 3 | Semantic search over official budget documents, measured against keyword search (part 1); answers with citations (part 2); a LangChain comparison (3b) | Parts 1 and 2 ✅ Done, 3b next |
 | 4 | Streamlit web app on Hugging Face Spaces | Planned |
 
 ## Quickstart
@@ -287,6 +287,68 @@ The full story, with MRR and every experiment, is in
   plain `div`s, and one PDF prints the page number inside its running header, so the same
   header is never repeated word for word.
 
+## Stage 3 part 2 demo
+
+**Ask a question in plain English and get a short answer that cites its sources, or an honest
+"Not found".** Search (part 1) hands the 20 closest passages to Claude, which answers only from them
+and cites each one as `[n]`. Every citation is checked against the passages that were sent before
+the answer is shown.
+
+```powershell
+uv run policy-qa ask "What crude oil benchmark price was proposed for 2025?"
+```
+
+```text
+A benchmark crude oil price of US$75 per barrel was proposed for 2025 in the 2025-2027 MTEF and
+Fiscal Strategy Paper [1]. This is about 3.8% lower than the $77.96 per barrel in 2024 [1]. The
+2026-2028 MTEF and FSP also gives the 2025 benchmark as US$75.00 per barrel [3].
+
+Sources:
+[1] 2025-2027 Medium Term Expenditure Framework and Fiscal Strategy Paper, page 32
+    5.4 Oil Revenue Assumptions 5.4.1 Crude Oil Price Benchmark The assumptions about the prices
+    of key commodities, such as oil, gas, minerals, and agricultural pr...
+[3] 2026-2028 MTEF and FSP, page 32
+    exchange manual. 5.4 Oil Revenue Assumptions 5.4.1 Crude Oil Price Benchmark The assumptions
+    about the prices of key commodities, such as oil, gas, and minerals...
+```
+
+The figure comes from the right year's document, and the answer even checks it against the next
+year's. When the library doesn't hold the answer, nothing is invented:
+
+```powershell
+uv run policy-qa ask "What is the 2027 budget for the Nigeria Police?"
+```
+
+```text
+Not found in the provided documents.
+```
+
+**Measured on the golden questions** (`policy-qa eval --answers`), plus 8 questions the library
+can't answer:
+
+| | dev (22 questions) | test (11 kept-back questions) |
+|---|---|---|
+| correct answer | 0.95 | 0.73 |
+| cited the right place | 1.00 | 1.00 |
+| made up, or citations that fail the check | 0 | 0 |
+| unanswerable questions answered "Not found" | 5 of 5 | 3 of 3 |
+
+Every miss was a passage that search didn't find, and the model said "Not found" instead of
+guessing. Details, the experiment (8 vs 20 passages) and what to improve next are in
+[docs/eval/stage-3-part-2.md](docs/eval/stage-3-part-2.md).
+
+### Using it yourself
+
+- **Sign in once** with Anthropic's `ant` tool: `ant auth login` (on Windows, install it with
+  `go install github.com/anthropics/anthropic-cli/v2/cmd/ant@latest`), or set `ANTHROPIC_API_KEY`
+  in your own terminal. No key is ever stored in this project.
+- **Cost:** about 2-3 US cents per answered question with the default model (Claude Opus 5.5) and 20
+  passages. `POLICY_QA_LLM_MODEL=claude-haiku-5-5` is far cheaper. A question the library clearly
+  can't answer gets "Not found" without calling the model at all. `eval --answers` shows the number
+  of calls and asks before spending anything.
+- **Privacy:** each question and its passages are sent to Anthropic. The passages come from public
+  government documents.
+
 ## How it works
 
 ```text
@@ -299,6 +361,7 @@ Stage 2:  curated CSVs ─► load_budget / load_year_facts ─► to_real_terms
 Stage 3:  PDFs, web pages ─► PdfLoader / HtmlLoader ─► clean_pages ─► chunk_document ─► MiniLM ─► NumpyVectorStore
           (sources.csv)      (page numbers kept)      (headers)      (80-word passages)  (vectors)  (dot product)
           question ─► SemanticRetriever or KeywordRetriever ─► passages with document + page ─► eval: recall@5, MRR
+          ask: 20 passages ─► below 0.47? "Not found" ─► build_prompt ─► Claude ─► check [n] citations ─► Answer
 ```
 
 | Module | Job |
@@ -316,7 +379,9 @@ Stage 3:  PDFs, web pages ─► PdfLoader / HtmlLoader ─► clean_pages ─�
 | `text/chunking.py` | Cut pages into passages of whole sentences that never cross a page |
 | `retrieval/embeddings.py` | The MiniLM model: text to normalised vectors (loaded from the local copy) |
 | `retrieval/vector_store.py`, `retrieval/semantic.py` | Keep the vectors in a NumPy matrix; find the closest passages to a question |
-| `evaluation/` | The golden questions, recall@k and MRR, and the side-by-side scoring |
+| `generation/prompts.py`, `generation/llm.py` | The numbered-source prompt and its rules; the Claude client, with one-line errors |
+| `generation/answer.py` | Find the `[n]` citations and check each one against the passages that were sent |
+| `evaluation/` | The golden questions, recall@k and MRR, answer scoring, and the side-by-side tables |
 | `pipeline.py` | The only place that knows the order of the steps; builds and loads the saved index |
 | `cli.py` | A thin layer: parse arguments, call the pipeline, print the results |
 
@@ -333,8 +398,9 @@ uv run mypy src
 uv run lint-imports
 ```
 
-384 tests, 99% line coverage, on Ubuntu and Windows. One slow test, which downloads the real model,
-runs only when asked: `uv run pytest -m slow`.
+471 tests, 99% line coverage, on Ubuntu and Windows. None of them calls the paid Claude API: they use
+a scripted fake model. Two tests run only when asked: `uv run pytest -m slow` downloads the real
+embedding model, and `uv run pytest -m live` asks Claude Haiku one question (a fraction of a cent).
 
 ## Documentation
 
@@ -343,6 +409,7 @@ runs only when asked: `uv run pytest -m slow`.
 - [Stage 2 design](docs/design/2026-12-25-stage-2-budget-explorer-design.md) and [plan](docs/plans/2026-12-25-stage-2-budget-explorer.md)
 - [Stage 2 notebook](notebooks/stage-2-budget-explorer.ipynb)
 - [Stage 3 part 1 design](docs/design/2026-12-28-stage-3-part-1-semantic-search-design.md), [plan](docs/plans/2026-12-29-stage-3-part-1-semantic-search.md) and [evaluation](docs/eval/stage-3-part-1.md)
-- Learning notes: [Stage 1](docs/learning-notes/stage-1.md), [Stage 2](docs/learning-notes/stage-2.md), [Stage 3 part 1](docs/learning-notes/stage-3-part-1.md)
+- [Stage 3 part 2 design](docs/design/2026-12-29-stage-3-part-2-answers-design.md), [plan](docs/plans/2026-12-30-stage-3-part-2-answers.md) and [evaluation](docs/eval/stage-3-part-2.md)
+- Learning notes: [Stage 1](docs/learning-notes/stage-1.md), [Stage 2](docs/learning-notes/stage-2.md), [Stage 3 part 1](docs/learning-notes/stage-3-part-1.md), [Stage 3 part 2](docs/learning-notes/stage-3-part-2.md)
 - [Decision records](docs/decisions/)
 - Data sources: [budget tables](data/README.md), [document library](data/corpus/README.md)
