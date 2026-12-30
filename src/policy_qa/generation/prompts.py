@@ -33,7 +33,15 @@ def build_prompt(
     titles: Mapping[str, str],
     formats: Mapping[str, str],
 ) -> str:
-    """Return the prompt for ``question``, with ``hits`` as sources [1], [2], ... in order.
+    """Return the prompt for ``question``: the rules, the numbered sources, then the question."""
+    sources = format_sources(hits, titles, formats)
+    return "\n\n".join([RULES, "Sources:", sources, f"Question: {question}"])
+
+
+def format_sources(
+    hits: Sequence[SearchHit], titles: Mapping[str, str], formats: Mapping[str, str]
+) -> str:
+    """Return ``hits`` as sources [1], [2], ... in order, each with its document and page.
 
     ``titles`` and ``formats`` are keyed by ``doc_id`` (from the library's ``sources.csv``). A
     source from a web page (format ``"html"``) is labelled "web page" instead of a page number.
@@ -44,5 +52,4 @@ def build_prompt(
         title = titles.get(chunk.doc_id, chunk.doc_id)
         where = "web page" if formats.get(chunk.doc_id) == "html" else f"page {chunk.page}"
         sources.append(f"[{number}] {title}, {where}\n{chunk.text}")
-
-    return "\n\n".join([RULES, "Sources:", *sources, f"Question: {question}"])
+    return "\n\n".join(sources)

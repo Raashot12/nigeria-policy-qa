@@ -52,7 +52,7 @@ class LangChainRetriever:
             return []
         docs = self._ensemble.invoke(query)[:k]
         return [
-            SearchHit(_chunk(doc), 1 / rank, f"langchain ensemble #{rank}")
+            SearchHit(to_chunk(doc), 1 / rank, f"langchain ensemble #{rank}")
             for rank, doc in enumerate(docs, start=1)
         ]
 
@@ -73,6 +73,7 @@ class LangChainRetriever:
             )
 
 
-def _chunk(doc: Document) -> Chunk:
+def to_chunk(doc: Document) -> Chunk:
+    """Our ``Chunk`` for a LangChain passage."""
     text, meta = doc.page_content, doc.metadata
     return Chunk(meta["chunk_id"], meta["doc_id"], text, 0, len(text), meta["page"])
