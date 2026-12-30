@@ -5,6 +5,7 @@ official URL, and its checksum proves the file on disk is the one that was recor
 """
 
 import csv
+import hashlib
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -107,3 +108,8 @@ def _entry(row: dict[str, str], require_checksums: bool, where: str) -> SourceEn
         pages=int(row["pages"]) if row["pages"] else 0,
         fetched=row["fetched"],
     )
+
+
+def file_sha256(path: Path) -> str:
+    """The file's checksum, to compare with the one recorded in ``sources.csv``."""
+    return hashlib.sha256(path.read_bytes()).hexdigest()
