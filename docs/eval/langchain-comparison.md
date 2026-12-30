@@ -14,7 +14,7 @@ rank-bm25 0.2.2.
 - **Refusal fallback:** `betas=["server-side-fallback-2026-07-01"]` with
   `model_kwargs={"fallbacks": "default"}` reaches the request too, on the beta endpoint.
 
-So both pipelines can send Claude the same settings, and the model call can't explain a difference
+So both pipelines can send Claude the same settings, so the settings can't explain a difference
 between them.
 - **A maintenance warning:** importing `langchain-community` 0.4.2 (which supplies `PyPDFLoader` and
   `BM25Retriever`) prints that the package "is being sunset and is no longer actively maintained",
@@ -85,8 +85,8 @@ nearly all of it.
 The answers did differ. Ours gave the right figure (5.41 trillion naira, 2026 speech). **LangChain said
 "not found".** The passage is 7th in our search and 42nd in LangChain's, so the model never saw it.
 LangChain's vector search ranks it 18th, but its BM25 ranks it 1,107th: that BM25 splits text on spaces
-and compares words exactly, so "defence" in the question doesn't match "Defence" in the speech. (Given our
-word splitting, the same BM25 ranks it 30th.) This is
+and compares words exactly, so capital letters and attached punctuation stop words matching ("defence"
+and "Defence", "budget" and "budget?"). Given our word splitting, the same BM25 ranks it 30th. This is
 one question outside the golden set, picked to time the commands, so it isn't in the scores; it shows
 a weakness that the 22 dev questions don't.
 
@@ -113,8 +113,13 @@ with our run [`2026-12-30-125513-test.jsonl`](../../data/eval/runs/2026-12-30-12
 | failed the citation or figure check | 0 | 0 |
 | unanswerable: said "not found" (3) | 3 of 3 | 3 of 3 |
 
-- **LangChain's lead on dev did not hold.** On questions never used for building, its search is behind ours
-  on every measure. Dev alone would have pointed to the wrong winner.
+- **LangChain's lead on dev did not hold.** On the test questions its search is behind ours
+  on every measure, so the dev search scores alone would have pointed the other way. (The dev answers
+  already leaned slightly to ours.)
+- **The test set isn't neutral.** Part 2 missed q03, q06 and q27 (all test questions), and those misses
+  were part of the reason for building our hybrid search; q06 was also our first real demo question. No
+  setting was tuned on them, but q06 is one of the two questions that separate the versions. Without it
+  the test score is 9 against 8, of 10.
 - **q06 (national security, 2025) and q09 (defence and security, 2026)** are the difference, and the
   cause is the same as for the timing question. Where the passage with the figure ranks:
 
@@ -124,6 +129,18 @@ with our run [`2026-12-30-125513-test.jsonl`](../../data/eval/runs/2026-12-30-12
   | q09 | 7 | 26 | 7 | 907 | 12 |
 
   The last column was measured afterwards, to explain the result. It isn't used by the app.
+- **Capital letters alone don't explain it.** The same free search on the 11 test questions, changing only
+  how LangChain's BM25 splits words (found by the final review, then measured again):
+
+  | LangChain's BM25 | top 5 | top 20 | MRR | q06 rank | q09 rank | timing question rank |
+  |---|---|---|---|---|---|---|
+  | default | 5 | 9 | 0.28 | 154 | 26 | 42 |
+  | lower case only | 6 | 8 | 0.23 | 153 | 14 | 44 |
+  | our word splitting | 7 | 9 | 0.41 | 12 | 5 | 9 |
+  | (our hybrid search) | 8 | 10 | 0.56 | 13 | 7 | 7 |
+
+  Our word splitting (case, punctuation and common words) would bring all three passages into the model's
+  20, but it closes only part of the search gap.
 - **q03 beats both.** "The gap between spending and revenue" never says "deficit".
 
 ## 4. Both sets together
@@ -135,7 +152,7 @@ with our run [`2026-12-30-125513-test.jsonl`](../../data/eval/runs/2026-12-30-12
 | correct (strict matcher) | **30** | 27 |
 | unanswerable: said "not found" (8) | 8 | 8 |
 
-The dev questions were used to choose our settings, so they favour ours a little. Each answer comes from a
+The dev questions were used to choose our settings, and some test questions helped motivate our hybrid search, so both sets favour ours a little. Each answer comes from a
 single run, and three questions out of 33 is a modest gap, not proof.
 
 ## 5. What differs, and what it cost
@@ -145,10 +162,10 @@ single run, and three questions out of 33 is a modest gap, not proof.
 | PDF reading | page text, repeated headers removed | `PyPDFLoader`, headers kept | not measured separately |
 | Web pages | our `HtmlLoader` | the same `HtmlLoader` | none: shared |
 | Splitting | whole sentences, up to 80 words | up to 500 characters, cut anywhere | q25 lost its date; q10 and q17 mention cut-off excerpts |
-| Keyword search | BM25, lower case, common words dropped | BM25, split on spaces, exact case | q06 and q09 lost |
+| Keyword search | BM25, lower case, common words dropped | BM25, split on spaces: case and punctuation kept | q06 and q09 lost |
 | Merging | rank fusion, equal weights | rank fusion, weights 0.5 / 0.5 | the same idea |
 | "Not found" threshold | 0.47, chosen on these passages | 0.47, not re-chosen | q32 lost |
-| Prompt, model, checks | shared | shared | none |
+| Prompt, model settings, checks | shared | shared | none expected, though single runs vary |
 
 - **Code:** 475 lines for our search and answer path, 234 for LangChain's (no blanks, comments or
   docstrings). LangChain's version also leans on parts of ours that aren't in its count: the prompt, the

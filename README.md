@@ -397,8 +397,11 @@ questions, prompt, Claude settings and answer checks.
 | lines of code, search and answers | 475 | **234** |
 
 LangChain's search scored **higher** than ours on the dev questions, then **lower** on the test questions.
-The main reason: its default keyword search treats "defence" and "Defence" as different words. This compares
-LangChain's defaults with a pipeline tuned on these documents, on a small set of questions.
+Its default keyword search splits text only on spaces, so capital letters and attached punctuation
+("security?") stop words matching. That explains the two lost answers and part of the search gap.
+Three of the 11 test questions also helped motivate our hybrid search, so the test favours ours a
+little. This compares LangChain's defaults with a pipeline tuned on these documents, on a small set
+of questions.
 Details: [docs/eval/langchain-comparison.md](docs/eval/langchain-comparison.md).
 
 ```powershell

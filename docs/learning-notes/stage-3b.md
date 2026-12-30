@@ -20,8 +20,8 @@
 - **A fair comparison changes one thing at a time.** Both versions used the same documents, questions,
   prompt, Claude settings and answer checks. So a difference had to come from how each one reads, splits
   and searches the documents.
-- **Default settings are decisions too.** LangChain's keyword search splits text on spaces and compares
-  words exactly, so "defence" doesn't match "Defence". Nothing crashed and no warning appeared. It just
+- **Default settings are decisions too.** LangChain's keyword search splits text only on
+  spaces, so "defence" doesn't match "Defence", and "security?" doesn't match "security". Nothing crashed and no warning appeared. It just
   answered "Not found" to questions the documents do answer.
 - **Where you cut a passage matters.** Cutting by characters separated a list of food prices from the
   date it belonged to. The answer was right, but the figure check refused it, because the source it
@@ -35,8 +35,13 @@
 
 LangChain's search beat ours on the 22 dev questions (the right page in the top 5 for 0.91 of them,
 against 0.86). On the 11 kept-back test questions it lost, 0.45 against 0.73, and it answered 8 correctly
-against our 10. If we had only had the dev questions, we would have picked the wrong search. This is the
-clearest example so far of why some questions must be kept back until the end.
+against our 10. The dev search scores alone pointed the other way, which is why
+some questions must be kept back until the end.
+
+The final review corrected me twice. I had blamed capital letters alone, but testing that one change
+showed it didn't fix the search: punctuation mattered too. And I had called the test questions unseen,
+when three of them were part of the reason we built hybrid search. An explanation is a guess until it
+has been tested.
 
 It isn't proof that LangChain is worse. The gap is 3 questions out of 33, each asked once, and we compared
 its default settings with a pipeline tuned on these documents.
@@ -49,8 +54,7 @@ of them, `langchain-community`, is being retired by the people who maintain it.
 
 ## The decision
 
-Stage 4 will use our own version. It did better on questions it wasn't built with, it is smaller to
-install, and we understand every part of it. The LangChain version stays as an option.
+Stage 4 will use our own version. It got more answers right on both sets of questions, it is smaller to install, and we understand every part of it. The LangChain version stays as an option.
 
 ## One thing I would do differently
 

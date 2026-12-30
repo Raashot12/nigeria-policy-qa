@@ -9,21 +9,21 @@ Claude settings and answer checks. Stage 4 needs one of them behind the web app.
 [the comparison](../eval/langchain-comparison.md).
 
 ## Options considered
-- **Ours:** 30 of 33 answerable questions correct (10 of 11 on the kept-back test questions). About 475
+- **Ours:** 30 of 33 answerable questions correct (10 of 11 on the test questions). About 475
   lines, all of it readable and tested here. No extra packages.
 - **LangChain, as built:** 27 of 33 (8 of 11 on test). About 234 lines. Better search on the dev questions,
-  worse on test. Its default BM25 is case-sensitive, and its passages are cut by characters.
+  worse on test. Its default BM25 splits only on spaces, so capital letters and punctuation stop words matching, and its passages are cut by characters.
 - **LangChain, tuned:** our word splitting in its BM25, and its own threshold. Probably closer, but not
   measured, and the test questions have now been used, so a fair check would need new ones.
 
-Both correctly refused all 8 unanswerable questions, and both take about 21 seconds a question.
+Both correctly refused all 8 unanswerable questions, and one timed question took about 21 seconds on each, start-up included.
 
 ## Decision
 Use our own pipeline in Stage 4. Keep the LangChain version as an optional extra
 (`uv sync --extra langchain`, `POLICY_QA_BACKEND=langchain`) for comparison.
 
 ## Consequences
-- Good: the version that did better on questions it wasn't built with; a smaller install for the web app;
+- Good: the version with more correct answers on both question sets; a smaller install for the web app;
   no dependence on `langchain-community`, which its maintainers are retiring.
 - Cost: we maintain about 240 more lines ourselves. The LangChain version also has to keep passing its tests.
-- The gap is 3 questions out of 33, from single runs. If the library or the question set grows, measure again.
+- The gap is 3 questions out of 33, from single runs. Both sets also favour ours a little: dev chose its settings, and some test questions helped motivate hybrid search. If the library or the question set grows, measure again.
