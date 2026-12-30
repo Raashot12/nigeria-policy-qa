@@ -29,7 +29,7 @@ from policy_qa.core.exceptions import DataValidationError, QueryError
 from policy_qa.core.interfaces import Embedder, LLMClient, Retriever
 from policy_qa.core.models import Answer, Chunk, Document, SearchHit
 from policy_qa.generation.answer import check_answer
-from policy_qa.generation.llm import ClaudeClient
+from policy_qa.generation.llm import ANSWER_MAX_TOKENS, ClaudeClient
 from policy_qa.generation.prompts import NOT_FOUND, build_prompt
 from policy_qa.ingest.corpus import SourceEntry, file_sha256, load_sources
 from policy_qa.ingest.html_loader import HtmlLoader
@@ -51,7 +51,6 @@ logger = logging.getLogger(__name__)
 
 BUDGET_FILE = "fg_budget_by_ministry_2024_2026.csv"
 YEAR_FACTS_FILE = "year_facts.csv"
-ANSWER_MAX_TOKENS = 4000  # room for the model's thinking as well as its short answer
 SOURCES_FILE = "sources.csv"
 CHUNKS_FILE = "chunks.jsonl"
 MANIFEST_FILE = "manifest.json"

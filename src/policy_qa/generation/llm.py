@@ -22,6 +22,7 @@ FALLBACK_MODELS = {
 }
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 SIGN_IN = "run `ant auth login` or set ANTHROPIC_API_KEY"
+ANSWER_MAX_TOKENS = 4000  # room for the model's thinking as well as its short answer
 FINISHED = {"end_turn", "stop_sequence"}  # the only stop reasons that mean a complete reply
 
 
@@ -54,30 +55,37 @@ class ClaudeClient:
                 )
             else:
                 response = self._client.messages.create(**request)
-        except (anthropic.AuthenticationError, anthropic.PermissionDeniedError):
-            raise LLMError(f"not signed in to the Claude API: {SIGN_IN}") from None
-        except anthropic.NotFoundError:
-            raise LLMError(f"unknown model {self.model!r}: check POLICY_QA_LLM_MODEL") from None
-        except anthropic.RateLimitError:
-            raise LLMError("rate limited by the Claude API: try again in a minute") from None
-        except anthropic.APIConnectionError:
-            raise LLMError(
-                "could not reach the Claude API: check the internet connection"
-            ) from None
-        except anthropic.AnthropicError as error:
-            raise LLMError(f"Claude API error: {type(error).__name__}") from None
-        except TypeError as error:  # the SDK found no credentials at all
-            if "auth" in str(error).lower() or "api_key" in str(error).lower():
-                raise LLMError(f"not signed in to the Claude API: {SIGN_IN}") from None
-            raise
-
-        # Only a finished reply can be an answer: anything else may be cut off part-way.
-        if response.stop_reason == "refusal":
-            raise LLMError("the model declined to answer this question")
-        if response.stop_reason == "max_tokens":
-            raise LLMError("the answer was cut off (max_tokens): try again")
-        if response.stop_reason not in FINISHED:
-            raise LLMError(
-                f"the model did not finish its answer ({response.stop_reason}): try again"
-            )
+        except (anthropic.AnthropicError, TypeError) as error:
+            raise translate_api_error(error, self.model) from None
+        check_stop_reason(response.stop_reason)
         return "".join(block.text for block in response.content if block.type == "text").strip()
+
+
+def translate_api_error(error: Exception, model: str) -> LLMError:
+    """The one-line ``LLMError`` for a failed call. An unrelated ``TypeError`` is raised again.
+
+    Shared with the LangChain version, whose errors are subclasses of the SDK's.
+    """
+    if isinstance(error, TypeError):  # what the SDK raises when it found no credentials at all
+        if "auth" not in str(error).lower() and "api_key" not in str(error).lower():
+            raise error
+        return LLMError(f"not signed in to the Claude API: {SIGN_IN}")
+    if isinstance(error, anthropic.AuthenticationError | anthropic.PermissionDeniedError):
+        return LLMError(f"not signed in to the Claude API: {SIGN_IN}")
+    if isinstance(error, anthropic.NotFoundError):
+        return LLMError(f"unknown model {model!r}: check POLICY_QA_LLM_MODEL")
+    if isinstance(error, anthropic.RateLimitError):
+        return LLMError("rate limited by the Claude API: try again in a minute")
+    if isinstance(error, anthropic.APIConnectionError):
+        return LLMError("could not reach the Claude API: check the internet connection")
+    return LLMError(f"Claude API error: {type(error).__name__}")
+
+
+def check_stop_reason(stop_reason: str | None) -> None:
+    """Raise ``LLMError`` unless the reply is finished: anything else may be cut off part-way."""
+    if stop_reason == "refusal":
+        raise LLMError("the model declined to answer this question")
+    if stop_reason == "max_tokens":
+        raise LLMError("the answer was cut off (max_tokens): try again")
+    if stop_reason not in FINISHED:
+        raise LLMError(f"the model did not finish its answer ({stop_reason}): try again")
