@@ -84,7 +84,76 @@ nearly all of it.
 
 The answers did differ. Ours gave the right figure (5.41 trillion naira, 2026 speech). **LangChain said
 "not found".** The passage is 7th in our search and 42nd in LangChain's, so the model never saw it.
-LangChain's vector search ranks it 18th, but its BM25 doesn't have it in its first 100: that BM25
-doesn't lower-case words, so "defence" in the question doesn't match "Defence" in the speech. This is
+LangChain's vector search ranks it 18th, but its BM25 ranks it 1,107th: that BM25 splits text on spaces
+and compares words exactly, so "defence" in the question doesn't match "Defence" in the speech. (Given our
+word splitting, the same BM25 ranks it 30th.) This is
 one question outside the golden set, picked to time the commands, so it isn't in the scores; it shows
 a weakness that the 22 dev questions don't.
+
+## 3. Final check on the test questions (2026-12-30, run once; approved: 13 model calls)
+
+Nothing was changed after seeing these results.
+
+| Search, test (11) | recall@5 | recall@20 | MRR |
+|---|---|---|---|
+| keyword | 0.64 | 0.91 | 0.38 |
+| semantic | 0.73 | 0.73 | 0.40 |
+| bm25 | 0.64 | 0.91 | 0.39 |
+| **hybrid (ours)** | **0.73** | **0.91** | **0.56** |
+| langchain | 0.45 | 0.82 | 0.28 |
+
+Answers (saved: [`2026-12-30-163701-test.jsonl`](../../data/eval/runs/2026-12-30-163701-test.jsonl), compared
+with our run [`2026-12-30-125513-test.jsonl`](../../data/eval/runs/2026-12-30-125513-test.jsonl)):
+
+| Test (11 questions) | ours (hybrid) | langchain |
+|---|---|---|
+| correct (strict matcher, and read by hand) | **0.91** (10) | 0.73 (8) |
+| cited at least one right place | 1.00 | 1.00 |
+| gave up wrongly ("not found") | **1** (q03) | 3 (q03, q06, q09) |
+| failed the citation or figure check | 0 | 0 |
+| unanswerable: said "not found" (3) | 3 of 3 | 3 of 3 |
+
+- **LangChain's lead on dev did not hold.** On questions never used for building, its search is behind ours
+  on every measure. Dev alone would have pointed to the wrong winner.
+- **q06 (national security, 2025) and q09 (defence and security, 2026)** are the difference, and the
+  cause is the same as for the timing question. Where the passage with the figure ranks:
+
+  | Question | our hybrid | LangChain | its vector search | its BM25 | its BM25 with our word splitting |
+  |---|---|---|---|---|---|
+  | q06 | 13 | not in the top 100 | 84 | 749 | 19 |
+  | q09 | 7 | 26 | 7 | 907 | 12 |
+
+  The last column was measured afterwards, to explain the result. It isn't used by the app.
+- **q03 beats both.** "The gap between spending and revenue" never says "deficit".
+
+## 4. Both sets together
+
+| All 33 answerable questions | ours (hybrid) | langchain |
+|---|---|---|
+| right page in the top 5 | 27 | 25 |
+| right page in the top 20 | 31 | 31 |
+| correct (strict matcher) | **30** | 27 |
+| unanswerable: said "not found" (8) | 8 | 8 |
+
+The dev questions were used to choose our settings, so they favour ours a little. Each answer comes from a
+single run, and three questions out of 33 is a modest gap, not proof.
+
+## 5. What differs, and what it cost
+
+| Part | Ours | LangChain version | Effect seen |
+|---|---|---|---|
+| PDF reading | page text, repeated headers removed | `PyPDFLoader`, headers kept | not measured separately |
+| Web pages | our `HtmlLoader` | the same `HtmlLoader` | none: shared |
+| Splitting | whole sentences, up to 80 words | up to 500 characters, cut anywhere | q25 lost its date; q10 and q17 mention cut-off excerpts |
+| Keyword search | BM25, lower case, common words dropped | BM25, split on spaces, exact case | q06 and q09 lost |
+| Merging | rank fusion, equal weights | rank fusion, weights 0.5 / 0.5 | the same idea |
+| "Not found" threshold | 0.47, chosen on these passages | 0.47, not re-chosen | q32 lost |
+| Prompt, model, checks | shared | shared | none |
+
+- **Code:** 475 lines for our search and answer path, 234 for LangChain's (no blanks, comments or
+  docstrings). LangChain's version also leans on parts of ours that aren't in its count: the prompt, the
+  answer check, the error messages, the library list and the web loader.
+- **Fixable:** `BM25Retriever` accepts another word splitter in one argument, and the threshold could be
+  re-chosen. This compares LangChain's defaults with a pipeline tuned on these documents; it doesn't show
+  that LangChain can't do better.
+- **Maintenance:** `langchain-community`, which supplies the PDF loader and BM25, is being retired.

@@ -11,7 +11,7 @@ then a deployed web app.
 |---|---|---|
 | 1 | Load, clean and split speeches; word statistics; explainable keyword search | ✅ Done |
 | 2 | Federal budget by ministry, 2024-2026, with pandas: rankings, changes, inflation, charts | ✅ Done |
-| 3 | Semantic search over official budget documents, measured against keyword search (part 1); answers with citations (part 2); a LangChain comparison (3b) | Parts 1 and 2 ✅ Done, 3b next |
+| 3 | Semantic search over official budget documents, measured against keyword search (part 1); answers with citations (part 2); a LangChain comparison (3b) | ✅ Done |
 | 4 | Streamlit web app on Hugging Face Spaces | Planned |
 
 ## Quickstart
@@ -383,6 +383,32 @@ It's a small sample (11 questions, 2 of them changed), but consistent with the d
 search did make one dev question worse (q04, whose right page fell out of the model's 20 passages).
 Details and the dev numbers: [docs/eval/hybrid-search.md](docs/eval/hybrid-search.md).
 
+## Stage 3b: the same thing with LangChain
+
+LangChain is a popular toolkit for building this kind of app. To see what it saves and what it costs,
+Stage 3b builds search and answers a second time with LangChain's parts, and gives both versions the same
+questions, prompt, Claude settings and answer checks.
+
+| | ours | LangChain |
+|---|---|---|
+| correct, dev questions (22) | **20** | 19 |
+| correct, kept-back test questions (11) | **10** | 8 |
+| unanswerable questions answered "Not found" (8) | 8 | 8 |
+| lines of code, search and answers | 475 | **234** |
+
+LangChain's search scored **higher** than ours on the dev questions, then **lower** on the test questions.
+The main reason: its default keyword search treats "defence" and "Defence" as different words. This compares
+LangChain's defaults with a pipeline tuned on these documents, on a small set of questions.
+Details: [docs/eval/langchain-comparison.md](docs/eval/langchain-comparison.md).
+
+```powershell
+uv sync --extra langchain
+uv run policy-qa index --langchain
+uv run policy-qa find "electronic money transfer levy" --method langchain
+$env:POLICY_QA_BACKEND = "langchain"    # use it for ask, find and eval --answers
+Remove-Item Env:POLICY_QA_BACKEND       # back to our own
+```
+
 ## How it works
 
 ```text
@@ -417,6 +443,7 @@ Stage 3:  PDFs, web pages ─► PdfLoader / HtmlLoader ─► clean_pages ─�
 | `generation/prompts.py`, `generation/llm.py` | The numbered-source prompt and its rules; the Claude client, with one-line errors |
 | `generation/answer.py` | Find the `[n]` citations and check each one against the passages that were sent |
 | `evaluation/` | The golden questions, recall@k and MRR, answer scoring, and the side-by-side tables |
+| `integrations/langchain/` | The same search and answers built with LangChain (optional extra) |
 | `pipeline.py` | The only place that knows the order of the steps; builds and loads the saved index |
 | `cli.py` | A thin layer: parse arguments, call the pipeline, print the results |
 
@@ -433,7 +460,7 @@ uv run mypy src
 uv run lint-imports
 ```
 
-543 tests, 99% line coverage, on Ubuntu and Windows. None of them calls the paid Claude API: they use
+589 tests on Ubuntu and Windows. None of them calls the paid Claude API: they use
 a scripted fake model. Two tests run only when asked: `uv run pytest -m slow` downloads the real
 embedding model, and `uv run pytest -m live` asks Claude Haiku one question (a fraction of a cent).
 
@@ -446,6 +473,7 @@ embedding model, and `uv run pytest -m live` asks Claude Haiku one question (a f
 - [Stage 3 part 1 design](docs/design/2026-12-28-stage-3-part-1-semantic-search-design.md), [plan](docs/plans/2026-12-29-stage-3-part-1-semantic-search.md) and [evaluation](docs/eval/stage-3-part-1.md)
 - [Stage 3 part 2 design](docs/design/2026-12-29-stage-3-part-2-answers-design.md), [plan](docs/plans/2026-12-30-stage-3-part-2-answers.md) and [evaluation](docs/eval/stage-3-part-2.md)
 - [Hybrid search design](docs/design/2026-12-30-hybrid-search-design.md), [plan](docs/plans/2026-12-30-hybrid-search.md) and [evaluation](docs/eval/hybrid-search.md)
+- [Stage 3b design](docs/design/2026-12-30-stage-3b-langchain-design.md), [plan](docs/plans/2026-12-30-stage-3b-langchain.md) and [comparison](docs/eval/langchain-comparison.md)
 - Learning notes: [Stage 1](docs/learning-notes/stage-1.md), [Stage 2](docs/learning-notes/stage-2.md), [Stage 3 part 1](docs/learning-notes/stage-3-part-1.md), [Stage 3 part 2](docs/learning-notes/stage-3-part-2.md)
 - [Decision records](docs/decisions/)
 - Data sources: [budget tables](data/README.md), [document library](data/corpus/README.md)
