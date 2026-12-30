@@ -329,9 +329,13 @@ can't answer:
 | | dev (22 questions) | test (11 kept-back questions) |
 |---|---|---|
 | correct answer | 0.95 | 0.73 |
-| cited the right place | 1.00 | 1.00 |
-| made up, or citations that fail the check | 0 | 0 |
+| cited at least one right place | 1.00 | 1.00 |
+| answers whose citations failed the check | 0 | 0 |
 | unanswerable questions answered "Not found" | 5 of 5 | 3 of 3 |
+
+(These were scored with a looser matcher than the one now in the code, so they may be a little
+high. The citation check confirms that every `[n]` points to a passage that was sent; it does not
+prove that each sentence is supported by its passage. See section 6 of the evaluation file.)
 
 Every miss was a passage that search didn't find, and the model said "Not found" instead of
 guessing. Details, the experiment (8 vs 20 passages) and what to improve next are in
@@ -342,8 +346,8 @@ guessing. Details, the experiment (8 vs 20 passages) and what to improve next ar
 - **Sign in once** with Anthropic's `ant` tool: `ant auth login` (on Windows, install it with
   `go install github.com/anthropics/anthropic-cli/v2/cmd/ant@latest`), or set `ANTHROPIC_API_KEY`
   in your own terminal. No key is ever stored in this project.
-- **Cost:** about 2-3 US cents per answered question with the default model (Claude Opus 5.5) and 20
-  passages. `POLICY_QA_LLM_MODEL=claude-haiku-5-5` is far cheaper. A question the library clearly
+- **Cost:** roughly 2-4 US cents per answered question with the default model (Claude Opus 5.5) and
+  20 passages (an estimate, not a measured bill). `POLICY_QA_LLM_MODEL=claude-haiku-5-5` is far cheaper. A question the library clearly
   can't answer gets "Not found" without calling the model at all. `eval --answers` shows the number
   of calls and asks before spending anything.
 - **Privacy:** each question and its passages are sent to Anthropic. The passages come from public

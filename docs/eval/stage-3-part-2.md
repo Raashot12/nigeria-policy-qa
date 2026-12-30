@@ -114,8 +114,10 @@ wasn't among the 20 the model saw, so it rightly said "Not found".
 
 ## 5. What this part shows
 
-- **The answering step is safe.**
-  - Across 41 model answers (dev and test), not one was made up or wrongly cited.
+- **The answering step behaved safely on what was measured** (see section 6 for what that does
+  and doesn't cover).
+  - In 39 model answers (dev and test; 2 more questions stopped at the threshold), no answer failed
+    the citation check, and every answer given cited at least one right place.
   - All 8 unanswerable questions, including wrong-year ones, got "Not found".
   - The year rule held: given the 2026 security figure for a 2025 question, the model refused it.
 - **Search is the limit.** Every miss in both runs was a passage search didn't reach. The next
@@ -126,3 +128,33 @@ wasn't among the 20 the model saw, so it rightly said "Not found".
   - smaller or page-aware passages for one-page web documents (q06, q08).
 - **The dev numbers flattered again** (0.95 vs 0.73), as in part 1: one more reason to keep test
   questions back. With 11 test questions, one question is worth 0.09.
+
+
+## 6. Corrections after the final code review (2026-12-30)
+
+The final code review found that this record claims more than the scores measure. Corrections:
+
+- **"Cited right" checks only one citation:** an answer counts if *at least one* citation points to
+  the golden page. Other citations are not checked, and nothing checks that each sentence is
+  supported by the passage it cites. The citation check proves only that every `[n]` points to a
+  passage that was really sent. "No answer failed the citation check" is what was measured, not
+  "nothing was made up".
+- **The correctness scores used a looser matcher** than the one now in the code. It was a plain
+  substring match, so "1.84" also matched "11.84", and some expected answers were weak (for example
+  "increase" for q23). The matcher now matches whole numbers and words, accepts "per cent" for "%",
+  and can require several parts (q08's objectives). The weak expected answers were strengthened.
+  The answers from these runs were not saved, so they can't be re-scored without paying for new
+  runs. **The numbers in sections 2-4 may therefore be a little high.** Every paid run now saves all
+  its answers to `data/eval/runs/`, so later scores can be checked for free.
+- **The costs are estimates.** "About US$0.39" and "about US$0.70" were the command's estimate and
+  a guess, not a measured bill. The estimate shown before a run understated 20-passage runs by about
+  half. It now scales with the number of passages and the model.
+- **Model answers counted:** 39, not 41. Of the 41 questions, 2 stopped at the threshold without a
+  model call.
+- **A test question was asked during development.** q06 (test split) was asked for real while
+  building `ask` (Task 5), because the design named it as the demo question. Nothing was tuned on
+  it.
+- **Incomplete replies:** a reply the API cut off for a reason other than `max_tokens` (for example
+  a server timeout) could have been shown as an answer. Only a finished reply (`end_turn` or
+  `stop_sequence`) is now accepted. None of the recorded runs had such a reply, since no answer
+  showed signs of it, but nothing logged the stop reasons.
