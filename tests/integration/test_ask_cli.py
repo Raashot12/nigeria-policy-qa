@@ -1,0 +1,142 @@
+"""End-to-end tests of `policy-qa ask` on the fixture library, with FakeEmbedder and FakeLLM.
+
+Nothing here calls the real model: `pipeline.make_llm` is replaced by a FakeLLM whose prompts
+are recorded, so the tests can also prove when NO model call was made (no cost).
+"""
+
+import shutil
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
+from policy_qa import pipeline
+from policy_qa.cli import app
+from policy_qa.config import get_settings
+from policy_qa.core.exceptions import LLMError
+from tests.fakes import FakeEmbedder, FakeLLM
+
+runner = CliRunner()
+
+
+@pytest.fixture
+def data_dir(
+    tmp_path: Path, fixture_corpus_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[Path]:
+    (tmp_path / "corpus").mkdir()
+    raw = tmp_path / "raw" / "corpus"
+    raw.mkdir(parents=True)
+    shutil.copy(fixture_corpus_dir / "sources.csv", tmp_path / "corpus" / "sources.csv")
+    for name in ("sample_report.pdf", "sample_speech.html"):
+        shutil.copy(fixture_corpus_dir / name, raw / name)
+    monkeypatch.setenv("POLICY_QA_DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(pipeline, "make_embedder", lambda settings: FakeEmbedder())
+    get_settings.cache_clear()
+    yield tmp_path
+    get_settings.cache_clear()
+
+
+def use_llm(monkeypatch: pytest.MonkeyPatch, llm: FakeLLM) -> FakeLLM:
+    monkeypatch.setattr(pipeline, "make_llm", lambda settings: llm)
+    return llm
+
+
+def index_and_ask(question: str) -> tuple[int, str]:
+    assert runner.invoke(app, ["index"]).exit_code == 0
+    result = runner.invoke(app, ["ask", question])
+    return result.exit_code, result.output
+
+
+def test_ask_answered_prints_answer_and_only_cited_sources(
+    data_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def reply(prompt: str) -> str:
+        n = next(line for line in prompt.splitlines() if "Sample budget report, page 3" in line)
+        return f"Hospitals will receive new equipment {n.split(']')[0]}]."
+
+    use_llm(monkeypatch, FakeLLM(reply))
+    code, output = index_and_ask("hospitals new equipment")
+    assert code == 0, output
+    lines = output.splitlines()
+    assert lines[0].startswith("Hospitals will receive new equipment [")
+    assert "Sources:" in lines
+    sources = lines[lines.index("Sources:") + 1 :]
+    assert sources[0].endswith("Sample budget report, page 3")
+    assert sources[1].startswith("    ") and "Hospitals will receive new equipment" in sources[1]
+    assert len([line for line in sources if line.startswith("[")]) == 1  # only what was cited
+
+
+def test_ask_below_threshold_is_not_found_without_a_model_call(
+    data_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    llm = use_llm(monkeypatch, FakeLLM("should not be called [1]."))
+    monkeypatch.setenv("POLICY_QA_ANSWER_MIN_SIMILARITY", "0.99")
+    get_settings.cache_clear()
+    code, output = index_and_ask("hospitals")
+    assert (code, output.strip()) == (0, "Not found in the provided documents.")
+    assert llm.prompts == []
+
+
+def test_ask_model_not_found_reply(data_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    use_llm(monkeypatch, FakeLLM("Not found in the provided documents."))
+    code, output = index_and_ask("the 2027 police budget")
+    assert (code, output.strip()) == (0, "Not found in the provided documents.")
+
+
+def test_ask_unverified_shows_closest_passages(
+    data_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    use_llm(monkeypatch, FakeLLM("Hospitals get equipment, trust me."))
+    code, output = index_and_ask("hospitals new equipment")
+    assert code == 0
+    lines = output.splitlines()
+    assert lines[0] == "Could not produce a cited answer. The closest passages are:"
+    assert "trust me" not in output
+    assert lines[1].startswith("1. (")
+
+
+@pytest.mark.parametrize("question", ["???", "   "])
+def test_ask_empty_question_errors_before_any_model_call(
+    data_dir: Path, monkeypatch: pytest.MonkeyPatch, question: str
+) -> None:
+    """Review Focus 4: no words, no search, no model call, no cost."""
+    llm = use_llm(monkeypatch, FakeLLM("x [1]."))
+    code, output = index_and_ask(question)
+    assert code == 1 and output.startswith("Error:")
+    assert llm.prompts == []
+
+
+def test_ask_llm_error_is_one_line(data_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Review Focus 3."""
+    message = "not signed in to the Claude API: run `ant auth login` or set ANTHROPIC_API_KEY"
+    use_llm(monkeypatch, FakeLLM(error=LLMError(message)))
+    code, output = index_and_ask("hospitals")
+    assert code == 1 and output.strip() == f"Error: {message}"
+
+
+def test_ask_before_index(data_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    use_llm(monkeypatch, FakeLLM("x [1]."))
+    result = runner.invoke(app, ["ask", "hospitals"])
+    assert result.exit_code == 1
+    assert result.output.strip() == "Error: no index yet: run policy-qa index"
+
+
+def test_ask_output_is_ascii(data_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Review Focus 5."""
+    use_llm(
+        monkeypatch,
+        FakeLLM("It sets aside \u20a63.5 trillion for \u201ccritical\u201d roads \u2013 rail [1]."),
+    )
+    code, output = index_and_ask("infrastructure roads rail")
+    assert code == 0 and output.isascii()
+    assert 'N3.5 trillion for "critical" roads - rail [1].' in output
+
+
+def test_ask_sends_answer_passages_sources(data_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """8 sources by default, or every passage when the library has fewer."""
+    llm = use_llm(monkeypatch, FakeLLM("x [1]."))
+    index_and_ask("budget")
+    passages = len(pipeline.load_index(get_settings()).chunks)
+    sent = [line for line in llm.prompts[0].splitlines() if line[:1] == "[" and "] Sample" in line]
+    assert len(sent) == min(8, passages)
