@@ -14,7 +14,7 @@ The CLI (and, in Stage 4, the web app) call these functions instead of the build
 directly, so the order of steps is defined in exactly one place.
 """
 
-import hashlib
+import importlib
 import json
 import logging
 from dataclasses import asdict, dataclass
@@ -30,7 +30,7 @@ from policy_qa.core.models import Answer, Chunk, Document, SearchHit
 from policy_qa.generation.answer import check_answer
 from policy_qa.generation.llm import ClaudeClient
 from policy_qa.generation.prompts import NOT_FOUND, build_prompt
-from policy_qa.ingest.corpus import SourceEntry, load_sources
+from policy_qa.ingest.corpus import SourceEntry, file_sha256, load_sources
 from policy_qa.ingest.html_loader import HtmlLoader
 from policy_qa.ingest.pdf_loader import PdfLoader
 from policy_qa.ingest.tabular import load_budget, load_year_facts
@@ -164,7 +164,7 @@ def build_index(settings: Settings) -> IndexSummary:
     pages = 0
     for entry in sources:
         path = settings.raw_corpus_dir / entry.filename
-        if path.is_file() and _sha256(path) != entry.sha256:
+        if path.is_file() and file_sha256(path) != entry.sha256:
             raise DataValidationError(
                 f"{entry.filename} does not match its checksum in sources.csv: "
                 "run scripts/fetch_corpus.py"
@@ -217,7 +217,7 @@ def load_index(settings: Settings) -> LoadedIndex:
         raise DataValidationError(OUT_OF_DATE)
     for entry in sources:
         path = settings.raw_corpus_dir / entry.filename
-        if path.is_file() and _sha256(path) != entry.sha256:
+        if path.is_file() and file_sha256(path) != entry.sha256:
             raise DataValidationError(OUT_OF_DATE)
 
     return LoadedIndex(
@@ -268,10 +268,6 @@ def _manifest(settings: Settings, sources: list[SourceEntry]) -> dict[str, Any]:
     return manifest
 
 
-def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
 # --- Stage 3 part 2: answers with citations ------------------------------------------------------
 
 
@@ -302,3 +298,19 @@ def ask(question: str, settings: Settings) -> Answer:
     prompt = build_prompt(question, hits, index.titles, index.formats)
     reply = make_llm(settings).generate(prompt, max_tokens=ANSWER_MAX_TOKENS)
     return check_answer(question, reply, hits, titles=index.titles)
+
+
+# --- Stage 3b: the LangChain version -------------------------------------------------------------
+
+
+def langchain_part(name: str) -> Any:
+    """Import ``integrations.langchain.<name>``, the only code allowed to use LangChain.
+
+    The import is dynamic because LangChain is an optional extra: nothing else needs it.
+    """
+    try:
+        return importlib.import_module(f"policy_qa.integrations.langchain.{name}")
+    except ModuleNotFoundError as error:
+        if (error.name or "").startswith(("langchain", "rank_bm25")):
+            raise QueryError("LangChain isn't installed: run uv sync --extra langchain") from None
+        raise

@@ -116,7 +116,11 @@ ASCII_STAND_INS = str.maketrans(
 
 
 @app.command()
-def index() -> None:
+def index(
+    langchain: Annotated[
+        bool, typer.Option("--langchain", help="Build the LangChain version's index instead.")
+    ] = False,
+) -> None:
     """Read the documents listed in data/corpus/sources.csv and build the search index.
 
     Run it once, and again whenever a document or a search setting changes. It reads every
@@ -124,7 +128,12 @@ def index() -> None:
     """
     typer.echo("Reading the documents and building the search index...")
     try:
-        summary = pipeline.build_index(get_settings())
+        settings = get_settings()
+        if langchain:
+            lc = pipeline.langchain_part("index")
+            summary = lc.build_langchain_index(settings, lc.make_embeddings(settings))
+        else:
+            summary = pipeline.build_index(settings)
     except PolicyQAError as error:
         raise _fail(error) from error
     typer.echo(

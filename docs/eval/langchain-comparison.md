@@ -16,3 +16,6 @@ rank-bm25 0.2.2.
 
 So both pipelines can send Claude the same settings, and the model call can't explain a difference
 between them.
+- **A maintenance warning:** importing `langchain-community` 0.4.2 (which supplies `PyPDFLoader` and
+  `BM25Retriever`) prints that the package "is being sunset and is no longer actively maintained",
+  and points to standalone packages instead.

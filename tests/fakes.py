@@ -50,3 +50,17 @@ class FakeLLM:
         if self._error is not None:
             raise self._error
         return self._replies(prompt) if callable(self._replies) else self._replies
+
+
+class FakeLangChainEmbeddings:
+    """``FakeEmbedder`` with the two methods LangChain's vector stores call. It needs no LangChain
+    import, so this file also loads when the optional extra isn't installed."""
+
+    def __init__(self) -> None:
+        self._embedder = FakeEmbedder()
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        return [[float(x) for x in row] for row in self._embedder.embed(texts)]
+
+    def embed_query(self, text: str) -> list[float]:
+        return self.embed_documents([text])[0]
