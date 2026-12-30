@@ -3,7 +3,6 @@
 A thin layer: parse arguments, call the pipeline, print results. No logic lives here.
 """
 
-import math
 import re
 import textwrap
 from pathlib import Path
@@ -229,11 +228,6 @@ def eval_command(
             typer.echo(f"  expected {q.doc_id} p{pages}; got {got}")
 
 
-# Rough cost of one answer, in US dollars, for the cost estimate before a paid run.
-COST_PER_CALL = {"haiku": 0.001}
-DEFAULT_COST_PER_CALL = 0.015
-
-
 def _eval_answers(split: str, *, details: bool, yes: bool, threshold_only: bool) -> None:
     """``policy-qa eval --answers``: ask first, then score the written answers."""
     try:
@@ -252,11 +246,7 @@ def _eval_answers(split: str, *, details: bool, yes: bool, threshold_only: bool)
             )
             return
         calls = answer_eval.model_calls_needed(settings, split)
-        rate = next(
-            (cost for name, cost in COST_PER_CALL.items() if name in settings.llm_model),
-            DEFAULT_COST_PER_CALL,
-        )
-        cost = math.ceil(calls * rate * 100) / 100
+        cost = answer_eval.estimated_cost(settings.llm_model, settings.answer_passages, calls)
         question = (
             f"This will make {calls} calls to {settings.llm_model} (about US${cost:.2f}). Continue?"
         )
@@ -266,6 +256,7 @@ def _eval_answers(split: str, *, details: bool, yes: bool, threshold_only: bool)
         if yes:
             typer.echo(question + " (--yes)")
         result = answer_eval.evaluate_answers(settings, split)
+        saved = answer_eval.save_records(settings, split, result)
     except PolicyQAError as error:
         raise _fail(error) from error
 
@@ -285,6 +276,7 @@ def _eval_answers(split: str, *, details: bool, yes: bool, threshold_only: bool)
     said = result.correct_not_found / result.unanswerable if result.unanswerable else 0.0
     typer.echo(f"{'Unanswerable':<14}{'Questions':<9}{'said not found':>16}")
     typer.echo(f"{'unanswerable':<14}{result.unanswerable:>9}{said:>16.2f}")
+    typer.echo(f"Every answer saved to {saved}")
     if not details:
         return
     for detail in result.details:
@@ -310,8 +302,8 @@ def ask_command(
 ) -> None:
     """Answer QUESTION from the document library, citing each source as [n].
 
-    Calls the Claude API (about 1-2 US cents a question with the default model). Sign in first
-    with `ant auth login`, or set ANTHROPIC_API_KEY in your terminal.
+    Calls the Claude API (roughly 2-4 US cents a question with the default model and 20
+    passages). Sign in first with `ant auth login`, or set ANTHROPIC_API_KEY in your terminal.
     """
     try:
         settings = get_settings()

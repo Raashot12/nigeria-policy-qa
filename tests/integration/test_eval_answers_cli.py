@@ -79,7 +79,7 @@ def test_eval_answers_asks_before_calling_the_model(
     run("index")
     code, output = run("eval", "--answers", stdin="n\n")
     assert code == 0
-    assert "This will make 3 calls to claude-opus-5-5 (about US$0.05). Continue?" in output
+    assert "This will make 3 calls to claude-opus-5-5 (about US$0.12). Continue?" in output
     assert "Cancelled: no model calls were made." in output
     assert llm.prompts == []
 
@@ -129,3 +129,22 @@ def test_eval_answers_output_is_ascii(data_dir: Path, monkeypatch: pytest.Monkey
     use_llm(monkeypatch, FakeLLM("It costs \u20a65 \u201cbillion\u201d [1]."))
     run("index")
     assert run("eval", "--answers", "--yes", "--details")[1].isascii()
+
+
+def test_paid_runs_save_every_answer(data_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    use_llm(monkeypatch, FakeLLM("Not found in the provided documents."))
+    run("index")
+    output = run("eval", "--answers", "--yes")[1]
+    (saved,) = (data_dir / "eval" / "runs").glob("*-dev.jsonl")
+    assert f"Every answer saved to {saved}" in " ".join(output.split())
+    records = [json.loads(line) for line in saved.read_text(encoding="utf-8").splitlines()]
+    assert [r["question_id"] for r in records] == ["q1", "q2", "n1"]
+    assert {"question", "status", "text", "citations", "expected", "result"} <= set(records[0])
+    assert records[0]["settings"]["llm_model"] == "claude-opus-5-5"
+
+
+def test_cancelled_runs_save_nothing(data_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    use_llm(monkeypatch, FakeLLM("x [1]."))
+    run("index")
+    run("eval", "--answers", stdin="n\n")
+    assert not (data_dir / "eval" / "runs").exists()

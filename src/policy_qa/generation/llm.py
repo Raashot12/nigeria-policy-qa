@@ -22,6 +22,7 @@ FALLBACK_MODELS = {
 }
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 SIGN_IN = "run `ant auth login` or set ANTHROPIC_API_KEY"
+FINISHED = {"end_turn", "stop_sequence"}  # the only stop reasons that mean a complete reply
 
 
 class ClaudeClient:
@@ -70,8 +71,13 @@ class ClaudeClient:
                 raise LLMError(f"not signed in to the Claude API: {SIGN_IN}") from None
             raise
 
+        # Only a finished reply can be an answer: anything else may be cut off part-way.
         if response.stop_reason == "refusal":
             raise LLMError("the model declined to answer this question")
         if response.stop_reason == "max_tokens":
             raise LLMError("the answer was cut off (max_tokens): try again")
+        if response.stop_reason not in FINISHED:
+            raise LLMError(
+                f"the model did not finish its answer ({response.stop_reason}): try again"
+            )
         return "".join(block.text for block in response.content if block.type == "text").strip()
