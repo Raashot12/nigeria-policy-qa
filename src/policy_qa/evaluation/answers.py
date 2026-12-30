@@ -269,6 +269,7 @@ def save_records(settings: Settings, split: str, report: AnswerReport) -> Path:
     runs.mkdir(parents=True, exist_ok=True)
     path = runs / f"{datetime.now():%Y-%m-%d-%H%M%S}-{split}.jsonl"
     used = {
+        "search_method": settings.search_method,
         "llm_model": settings.llm_model,
         "llm_effort": settings.llm_effort,
         "answer_passages": settings.answer_passages,

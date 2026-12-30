@@ -115,5 +115,5 @@ def test_search_method_does_not_touch_the_manifest(monkeypatch: pytest.MonkeyPat
     from policy_qa import pipeline
 
     before = pipeline._manifest(Settings(_env_file=None), [])  # type: ignore[call-arg]
-    monkeypatch.setenv("POLICY_QA_SEARCH_METHOD", "hybrid")
+    monkeypatch.setenv("POLICY_QA_SEARCH_METHOD", "bm25")  # not the default, so it really changes
     assert pipeline._manifest(Settings(_env_file=None), []) == before  # type: ignore[call-arg]
