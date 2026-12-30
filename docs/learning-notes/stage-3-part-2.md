@@ -64,3 +64,25 @@ in search, not in the prompt.
 I would improve search before adding the language model, for example by trying hybrid search
 (keywords plus meaning). Every wrong answer in part 2 started with search missing the right
 passage, and no prompt can fix a passage the model never sees.
+
+## Hybrid search (added after part 2)
+
+**What it does:** search now runs two methods and merges them. Semantic search finds the same
+*meaning* in different words. BM25 finds exact *words*, and gives a rare, telling word like "GIFMIS"
+more weight than a common one like "budget". Rank fusion (RRF) merges the two lists using only
+each passage's rank: a passage scores 1/(60 + rank) from each method that found it, so passages near
+the top of both lists win. Each result says why it was found, for example "semantic #4, bm25 #1".
+
+**What I learned:**
+- **Two methods can be better than one**, because they make different mistakes. Semantic search
+  missed the exact deadline in the Call Circular, and BM25 found it by its unusual words.
+- **Scores on different scales can't simply be added**: a similarity runs from 0 to 1, a BM25 score
+  has no upper limit. RRF avoids the problem by using ranks instead of scores.
+- **Don't tune to a handful of questions:** we used the standard settings (k1 = 1.5, b = 0.75,
+  k = 60) instead of adjusting them until our 22 dev questions looked good.
+
+**What the scores taught me:** on the kept-back test questions, correct answers went from 8 to 10 of
+11. The question from our very first demo, the 2025 security budget, is now answered. But the
+review taught me to look at losses as well as gains. Hybrid search made one question worse (q04's
+right page fell from 5th to 30th, out of the model's view), and my first write-up blamed the
+answer key instead. An improvement is only honest if you also report what got worse.
