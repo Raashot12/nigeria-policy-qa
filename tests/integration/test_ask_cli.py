@@ -95,7 +95,10 @@ def test_ask_unverified_shows_closest_passages(
     code, output = index_and_ask("hospitals new equipment")
     assert code == 0
     lines = output.splitlines()
-    assert lines[0] == "Could not produce a cited answer. The closest passages are:"
+    assert lines[0] == (
+        "Could not produce an answer whose citations and figures check out. "
+        "The closest passages are:"
+    )
     assert "trust me" not in output
     assert lines[1].startswith("1. (")
 

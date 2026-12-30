@@ -284,4 +284,4 @@ def ask(question: str, settings: Settings) -> Answer:
 
     prompt = build_prompt(question, hits, index.titles, index.formats)
     reply = make_llm(settings).generate(prompt, max_tokens=ANSWER_MAX_TOKENS)
-    return check_answer(question, reply, hits)
+    return check_answer(question, reply, hits, titles=index.titles)
