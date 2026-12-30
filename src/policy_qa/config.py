@@ -40,7 +40,7 @@ class Settings(BaseSettings):
     answer_passages: int = Field(default=8, ge=1)  # passages given to the model
     # Below this similarity for the best passage, the answer is "Not found" without calling the
     # model (set from the dev questions in docs/eval/stage-3-part-2.md).
-    answer_min_similarity: float = Field(default=0.0, ge=0.0, le=1.0)
+    answer_min_similarity: float = Field(default=0.47, ge=0.0, le=1.0)
 
     @property
     def corpus_dir(self) -> Path:
