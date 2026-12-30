@@ -210,6 +210,61 @@ def eval_command(
             typer.echo(f"  expected {q.doc_id} p{pages}; got {got}")
 
 
+EXCERPT_CHARS = 160
+
+
+@app.command("ask")
+def ask_command(
+    question: Annotated[str, typer.Argument(help="Your question, in plain English.")],
+) -> None:
+    """Answer QUESTION from the document library, citing each source as [n].
+
+    Calls the Claude API (about 1-2 US cents a question with the default model). Sign in first
+    with `ant auth login`, or set ANTHROPIC_API_KEY in your terminal.
+    """
+    try:
+        settings = get_settings()
+        answer = pipeline.ask(question, settings)
+        loaded = pipeline.load_index(settings) if answer.status != "not_found" else None
+    except PolicyQAError as error:
+        raise _fail(error) from error
+
+    if answer.status == "not_found" or loaded is None:
+        typer.echo(answer.text)
+        return
+    if answer.status == "unverified":
+        typer.echo("Could not produce a cited answer. The closest passages are:")
+        for rank, hit in enumerate(answer.hits[:3], start=1):
+            typer.echo(
+                f"{rank}. ({hit.score:.2f})  {_where(loaded, hit.chunk.doc_id, hit.chunk.page)}"
+            )
+            typer.echo(_wrap(hit.chunk.text))
+            typer.echo("")
+        return
+
+    typer.echo(textwrap.fill(_ascii(answer.text), width=96))
+    typer.echo("")
+    typer.echo("Sources:")
+    for citation in answer.citations:
+        excerpt = (
+            citation.quote
+            if len(citation.quote) <= EXCERPT_CHARS
+            else (citation.quote[:EXCERPT_CHARS].rstrip() + "...")
+        )
+        typer.echo(f"[{citation.number}] {_where(loaded, citation.doc_id, citation.page)}")
+        typer.echo(textwrap.indent(_ascii(" ".join(excerpt.split())), "    "))
+
+
+def _where(loaded: pipeline.LoadedIndex, doc_id: str, page: int | None) -> str:
+    """'<title>, page <p>', or '<title>, web page' for a web page, in ASCII."""
+    where = "web page" if loaded.formats.get(doc_id) == "html" else f"page {page}"
+    return f"{_ascii(loaded.titles.get(doc_id, doc_id))}, {where}"
+
+
+def _wrap(text: str) -> str:
+    return textwrap.fill(_ascii(text), width=96, initial_indent="   ", subsequent_indent="   ")
+
+
 def _ascii(text: str) -> str:
     """Make ``text`` plain ASCII, so it prints on any console (design: CLI output is ASCII)."""
     return text.translate(ASCII_STAND_INS).encode("ascii", "replace").decode("ascii")

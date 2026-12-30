@@ -7,6 +7,8 @@ Each function here is a short, readable recipe that calls the building blocks in
     build_index: sources -> PdfLoader / HtmlLoader -> clean_pages -> chunk_document
                  -> SemanticRetriever (embed) -> saved index in data/index/
     load_index -> retriever_for (semantic or keyword) -> search -> hits
+    ask: load_index -> search (8 passages) -> below threshold? "Not found" (no model call)
+         -> build_prompt -> LLMClient.generate -> check_answer -> Answer
 
 The CLI (and, in Stage 4, the web app) call these functions instead of the building blocks
 directly, so the order of steps is defined in exactly one place.
@@ -22,9 +24,12 @@ from typing import Any, Literal
 import pandas as pd
 
 from policy_qa.config import Settings
-from policy_qa.core.exceptions import DataValidationError
-from policy_qa.core.interfaces import Embedder, Retriever
-from policy_qa.core.models import Chunk, Document, SearchHit
+from policy_qa.core.exceptions import DataValidationError, QueryError
+from policy_qa.core.interfaces import Embedder, LLMClient, Retriever
+from policy_qa.core.models import Answer, Chunk, Document, SearchHit
+from policy_qa.generation.answer import check_answer
+from policy_qa.generation.llm import ClaudeClient
+from policy_qa.generation.prompts import NOT_FOUND, build_prompt
 from policy_qa.ingest.corpus import SourceEntry, load_sources
 from policy_qa.ingest.html_loader import HtmlLoader
 from policy_qa.ingest.pdf_loader import PdfLoader
@@ -43,6 +48,7 @@ logger = logging.getLogger(__name__)
 
 BUDGET_FILE = "fg_budget_by_ministry_2024_2026.csv"
 YEAR_FACTS_FILE = "year_facts.csv"
+ANSWER_MAX_TOKENS = 4000  # room for the model's thinking as well as its short answer
 SOURCES_FILE = "sources.csv"
 CHUNKS_FILE = "chunks.jsonl"
 MANIFEST_FILE = "manifest.json"
@@ -250,3 +256,32 @@ def _manifest(settings: Settings, sources: list[SourceEntry]) -> dict[str, Any]:
 
 def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+# --- Stage 3 part 2: answers with citations ------------------------------------------------------
+
+
+def make_llm(settings: Settings) -> LLMClient:
+    """The model named in the settings (tests replace this with ``FakeLLM``)."""
+    return ClaudeClient(settings.llm_model, settings.llm_effort)
+
+
+def ask(question: str, settings: Settings) -> Answer:
+    """Answer ``question`` from the library, with checked citations, or say it isn't there.
+
+    The model is only called when the best passage is at least ``answer_min_similarity`` similar
+    to the question, so a question the library clearly can't answer costs nothing.
+    Raises ``QueryError`` for a question with no words (before any search or model call),
+    ``DataValidationError`` for a missing or out-of-date index, and ``LLMError`` when the model
+    can't be reached.
+    """
+    if not tokenize(question):
+        raise QueryError(f"The question has no words to search for: {question!r}")
+    index = load_index(settings)
+    hits = index.semantic.search(question, k=settings.answer_passages)
+    if not hits or hits[0].score < settings.answer_min_similarity:
+        return Answer(question, NOT_FOUND, (), tuple(hits), "not_found")
+
+    prompt = build_prompt(question, hits, index.titles, index.formats)
+    reply = make_llm(settings).generate(prompt, max_tokens=ANSWER_MAX_TOKENS)
+    return check_answer(question, reply, hits)
