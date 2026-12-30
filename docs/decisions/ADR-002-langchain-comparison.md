@@ -1,6 +1,6 @@
 # ADR-002: Our own pipeline or LangChain's, for the Stage 4 app
 
-**Date:** 2026-12-30 · **Status:** Proposed (the owner decides)
+**Date:** 2026-12-30 · **Status:** Accepted (owner's decision)
 
 ## Context
 Stages 1 to 3 built search and answering by hand. Stage 3b built the same thing with LangChain, using its
@@ -18,7 +18,7 @@ Claude settings and answer checks. Stage 4 needs one of them behind the web app.
 
 Both correctly refused all 8 unanswerable questions, and both take about 21 seconds a question.
 
-## Proposed decision
+## Decision
 Use our own pipeline in Stage 4. Keep the LangChain version as an optional extra
 (`uv sync --extra langchain`, `POLICY_QA_BACKEND=langchain`) for comparison.
 
