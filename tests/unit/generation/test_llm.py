@@ -151,3 +151,28 @@ def test_other_type_errors_are_not_hidden() -> None:
     sdk = StandIn(error=TypeError("unexpected keyword argument 'x'"))
     with pytest.raises(TypeError):
         ClaudeClient("claude-opus-5-5", "medium", client=sdk).generate("p", max_tokens=10)
+
+
+@pytest.mark.parametrize(
+    "stop_reason",
+    [
+        "pause_turn",
+        "server_timeout",
+        "model_context_window_exceeded",
+        "compaction",
+        "something_new",
+    ],
+)
+def test_any_incomplete_reply_is_an_error_not_an_answer(stop_reason: str) -> None:
+    """Final review: a cut-off reply that already holds a valid [1] must never become an answer."""
+    sdk = StandIn(reply(("text", "Partial answer [1]"), stop_reason=stop_reason))
+    with pytest.raises(LLMError, match=f"did not finish its answer \\({stop_reason}\\)"):
+        ClaudeClient("claude-opus-5-5", "medium", client=sdk).generate("p", max_tokens=10)
+
+
+def test_stop_sequence_is_a_finished_reply() -> None:
+    sdk = StandIn(reply(("text", "Done [1]."), stop_reason="stop_sequence"))
+    assert (
+        ClaudeClient("claude-opus-5-5", "medium", client=sdk).generate("p", max_tokens=10)
+        == "Done [1]."
+    )

@@ -45,8 +45,12 @@ make one up.
 
 ## What the scores taught me
 
-The answering step was safe. In 41 real answers, nothing was made up, every citation was right,
-and all 8 unanswerable questions got "Not found", even the wrong-year ones. Every miss was a
+The answering step behaved safely in what we measured. In 39 real answers, no citation failed the
+check, every answer cited at least one right page, and all 8 unanswerable questions got
+"Not found", even the wrong-year ones. The final review taught me to say exactly what was
+measured. The citation check proves each [n] points to a passage that was sent, not that every
+sentence is supported. And our first matcher was loose ("1.84" also matched "11.84"), so the
+scores may be a little high. Every miss was a
 passage that search didn't find. Giving the model 20 passages instead of 8 raised the dev score
 from 0.82 to 0.95. On the kept-back test questions it scored 0.73: the dev numbers flattered the
 system again, just as in part 1. So the next improvements belong in search, not in the prompt.

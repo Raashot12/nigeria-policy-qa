@@ -7,7 +7,7 @@ Each function here is a short, readable recipe that calls the building blocks in
     build_index: sources -> PdfLoader / HtmlLoader -> clean_pages -> chunk_document
                  -> SemanticRetriever (embed) -> saved index in data/index/
     load_index -> retriever_for (semantic or keyword) -> search -> hits
-    ask: load_index -> search (8 passages) -> below threshold? "Not found" (no model call)
+    ask: load_index -> search (20 passages) -> below threshold? "Not found" (no model call)
          -> build_prompt -> LLMClient.generate -> check_answer -> Answer
 
 The CLI (and, in Stage 4, the web app) call these functions instead of the building blocks

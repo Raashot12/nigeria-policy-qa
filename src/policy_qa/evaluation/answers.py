@@ -12,9 +12,13 @@ Also counted: answerable questions answered "not found" (it gave up wrongly) or 
 so the command asks first; ``model_calls_needed`` and ``threshold_report`` only search (free).
 """
 
+import json
 import math
+import re
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
+from datetime import datetime
+from pathlib import Path
 
 from policy_qa import pipeline
 from policy_qa.config import Settings
@@ -29,16 +33,46 @@ from policy_qa.evaluation.dataset import (
 from policy_qa.ingest.corpus import load_sources
 from policy_qa.text.stats import tokenize
 
+HYPHENS = str.maketrans({c: "-" for c in "\u2010\u2011\u2012\u2013\u2014"})
+
 
 def _normal(text: str) -> str:
-    """Lower case, no commas, the naira sign read as N, single spaces."""
-    return " ".join(text.lower().replace(",", "").replace("\u20a6", "n").split())
+    """Lower case, no commas, the naira sign read as N, one kind of hyphen, "per cent" and
+    "percent" read as %, single spaces."""
+    text = text.lower().translate(HYPHENS).replace(",", "").replace("\u20a6", "n")
+    text = re.sub(r"\s*(?:per\s*cent|percent)\b|\s+%", "%", text)
+    return " ".join(text.split())
+
+
+def _found(wording: str, text: str) -> bool:
+    """``wording`` in ``text`` as a whole word or number: "1.84" is not found in "11.84" or
+    "1.845", "$75" not in "$750", "mou" not in "amount"."""
+    # A number may follow a currency letter ("n6.11" for N6.11) but not another digit; a word
+    # may not continue into letters or digits.
+    pattern = re.escape(wording)
+    if wording[0].isdigit():
+        pattern = r"(?<![0-9.])" + pattern
+    elif wording[0].isalpha():
+        pattern = r"(?<![a-z0-9])" + pattern
+    if wording[-1].isdigit():
+        pattern += r"(?![0-9])"
+    elif wording[-1].isalpha():
+        pattern += r"(?![a-z0-9])"
+    return re.search(pattern, text) is not None
 
 
 def contains_answer(text: str, expected: str) -> bool:
-    """True when ``text`` contains any of the ``|``-separated wordings of ``expected``."""
-    wordings = [_normal(w) for w in expected.split("|") if _normal(w)]
-    return any(wording in _normal(text) for wording in wordings)
+    """True when ``text`` holds the expected answer.
+
+    ``expected`` lists acceptable wordings separated by ``|``. Within one wording, parts joined by
+    ``&`` must all be present (for questions whose answer has several parts).
+    """
+    normal_text = _normal(text)
+    for wording in expected.split("|"):
+        parts = [_normal(part) for part in wording.split("&")]
+        if all(parts) and all(_found(part, normal_text) for part in parts):
+            return True
+    return False
 
 
 @dataclass(frozen=True)
@@ -52,6 +86,19 @@ class AnswerDetail:
 
 
 @dataclass(frozen=True)
+class AnswerRecord:
+    """What came back for one question, saved after every paid run so it can be checked later."""
+
+    question_id: str
+    question: str
+    status: str
+    text: str
+    citations: list[dict[str, object]]
+    expected: str  # the expected answer ("" for an unanswerable question)
+    result: str  # correct, wrong, wrongly not found, unverified, correctly not found, ...
+
+
+@dataclass(frozen=True)
 class AnswerReport:
     answerable: int
     correct: int
@@ -62,6 +109,7 @@ class AnswerReport:
     unanswerable: int
     correct_not_found: int
     details: list[AnswerDetail] = field(default_factory=list)
+    records: list[AnswerRecord] = field(default_factory=list)
 
     @property
     def answer_correctness(self) -> float:
@@ -89,29 +137,38 @@ def run_answer_eval(
     """Ask every question with ``ask`` and score the answers."""
     correct = cited = answered = wrongly_not_found = unverified = correct_not_found = 0
     details: list[AnswerDetail] = []
+    records: list[AnswerRecord] = []
+
+    def record(qid: str, question: str, answer: Answer, expected: str, result: str) -> None:
+        citations: list[dict[str, object]] = [
+            {"number": c.number, "doc_id": c.doc_id, "page": c.page} for c in answer.citations
+        ]
+        records.append(
+            AnswerRecord(qid, question, answer.status, answer.text, citations, expected, result)
+        )
+        if result not in ("correct", "correctly not found"):
+            details.append(AnswerDetail(qid, question, result, answer))
+
     for q in questions:
         answer = ask(q.question)
         if answer.status == "answered":
             answered += 1
             cited += _cites_right_place(answer, q)
-            if contains_answer(answer.text, q.answer):
-                correct += 1
-            else:
-                details.append(AnswerDetail(q.id, q.question, "wrong", answer))
+            ok = contains_answer(answer.text, q.answer)
+            correct += ok
+            record(q.id, q.question, answer, q.answer, "correct" if ok else "wrong")
         elif answer.status == "not_found":
             wrongly_not_found += 1
-            details.append(AnswerDetail(q.id, q.question, "wrongly not found", answer))
+            record(q.id, q.question, answer, q.answer, "wrongly not found")
         else:
             unverified += 1
-            details.append(AnswerDetail(q.id, q.question, "unverified", answer))
+            record(q.id, q.question, answer, q.answer, "unverified")
     for n in not_found:
         answer = ask(n.question)
-        if answer.status == "not_found":
-            correct_not_found += 1
-        else:
-            details.append(
-                AnswerDetail(n.id, n.question, "answered an unanswerable question", answer)
-            )
+        found = answer.status == "not_found"
+        correct_not_found += found
+        result = "correctly not found" if found else "answered an unanswerable question"
+        record(n.id, n.question, answer, "", result)
     return AnswerReport(
         answerable=len(questions),
         correct=correct,
@@ -122,6 +179,7 @@ def run_answer_eval(
         unanswerable=len(not_found),
         correct_not_found=correct_not_found,
         details=details,
+        records=records,
     )
 
 
@@ -181,3 +239,43 @@ def evaluate_answers(settings: Settings, split: str) -> AnswerReport:
     """Ask every question of ``split`` for real (this calls the model) and score the answers."""
     golden, not_found = load_questions(settings, split)
     return run_answer_eval(lambda question: pipeline.ask(question, settings), golden, not_found)
+
+
+# Rough cost of one answer with 8 passages, in US dollars, by model family (from the per-token
+# prices: Haiku 5.5 $0.10/$0.50, Opus 5.5 and Sonnet $2-4/$10-20, Fable $8/$40 per million tokens).
+COST_PER_CALL_AT_8_PASSAGES = {"haiku": 0.001, "fable": 0.03, "mythos": 0.03}
+DEFAULT_COST_PER_CALL_AT_8_PASSAGES = 0.015
+
+
+def estimated_cost(model: str, passages: int, calls: int) -> float:
+    """A rough upper estimate of what ``calls`` answers cost, rounded up to the cent.
+
+    The prompt grows with the number of passages, so the 8-passage rate is scaled by
+    ``passages / 8`` (never below it). This is an estimate shown before a paid run, not a bill.
+    """
+    rate = next(
+        (cost for family, cost in COST_PER_CALL_AT_8_PASSAGES.items() if family in model),
+        DEFAULT_COST_PER_CALL_AT_8_PASSAGES,
+    )
+    return math.ceil(calls * rate * max(1.0, passages / 8) * 100 - 1e-9) / 100
+
+
+def save_records(settings: Settings, split: str, report: AnswerReport) -> Path:
+    """Write every answer of a paid run to ``data/eval/runs/<time>-<split>.jsonl`` and return it.
+
+    Each line also records the settings used, so a score can always be traced to its answers.
+    """
+    runs = settings.data_dir / "eval" / "runs"
+    runs.mkdir(parents=True, exist_ok=True)
+    path = runs / f"{datetime.now():%Y-%m-%d-%H%M%S}-{split}.jsonl"
+    used = {
+        "llm_model": settings.llm_model,
+        "llm_effort": settings.llm_effort,
+        "answer_passages": settings.answer_passages,
+        "answer_min_similarity": settings.answer_min_similarity,
+    }
+    lines = (
+        json.dumps({**asdict(r), "settings": used}, ensure_ascii=False) for r in report.records
+    )
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path

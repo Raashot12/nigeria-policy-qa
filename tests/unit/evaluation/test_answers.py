@@ -92,3 +92,83 @@ def test_nothing_answered_scores_zero_without_dividing_by_zero() -> None:
     report = run_answer_eval(lambda q: status("not_found"), QUESTIONS[:2], [])
     assert (report.answer_correctness, report.citation_accuracy) == (0.0, 0.0)
     assert report.unanswerable == 0
+
+
+# --- final review: the cost shown before a paid run -------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("model", "passages", "calls", "dollars"),
+    [
+        ("claude-opus-5-5", 8, 10, 0.15),  # the measured rough rate: 1.5 cents a call at 8 passages
+        ("claude-opus-5-5", 20, 10, 0.38),  # 20 passages: prompts 2.5 times as long
+        ("claude-haiku-5-5", 20, 10, 0.03),
+        ("claude-fable-5-2", 8, 10, 0.30),  # Fable costs twice Opus 5.5
+        ("claude-opus-5-5", 4, 10, 0.15),  # never below the 8-passage rate
+    ],
+)
+def test_estimated_cost(model: str, passages: int, calls: int, dollars: float) -> None:
+    from policy_qa.evaluation.answers import estimated_cost
+
+    assert estimated_cost(model, passages, calls) == pytest.approx(dollars)
+
+
+# --- final review: a stricter matcher ------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Output will be 11.84 mbpd [1].", "1.84"),  # a longer number is a different number
+        ("Output will be 1.845 mbpd [1].", "1.84"),
+        ("The price is $750 [1].", "$75"),
+        ("Growth of 13.76 percent [1].", "3.76"),
+        ("The amount rose [1].", "MoU"),  # a whole word, not part of "amount"
+        ("It covers macroeconomic stability only [1].", "macroeconomic stability&human capital"),
+    ],
+)
+def test_contains_answer_no_false_positives(text: str, expected: str) -> None:
+    assert not contains_answer(text, expected)
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("About 1.84 million barrels [1].", "1.84"),
+        ("US$75.00 per barrel [1].", "$75"),
+        ("It is 4.28 per cent of GDP [1].", "4.28%"),
+        ("It is 26.75 percent [1].", "26.75%"),
+        ("It is 16.5 % [1].", "16.5%"),
+        ("Signed MoU only [1].", "MoU"),
+        (
+            "Stability of the macroeconomy? No: macroeconomic stability, the investment "
+            "environment and human capital [1].",
+            "macroeconomic stability&investment environment&human capital",
+        ),
+        ("Promote job\u2011rich growth [1].", "job-rich growth"),  # a non-breaking hyphen
+    ],
+)
+def test_contains_answer_still_matches(text: str, expected: str) -> None:
+    assert contains_answer(text, expected)
+
+
+def test_every_answer_is_recorded() -> None:
+    """Final review: passing answers must be inspectable after a paid run, not only failures."""
+    report = run_answer_eval(REPLIES.__getitem__, QUESTIONS, NOT_FOUND)
+    assert [(r.question_id, r.result) for r in report.records] == [
+        ("q1", "correct"),
+        ("q2", "correct"),
+        ("q3", "wrong"),
+        ("q4", "correct"),
+        ("q5", "wrongly not found"),
+        ("q6", "unverified"),
+        ("n1", "correctly not found"),
+        ("n2", "answered an unanswerable question"),
+    ]
+    first = report.records[0]
+    assert (first.status, first.text, first.expected) == (
+        "answered",
+        "It is 6.11 trillion [1].",
+        "6.11 trillion",
+    )
+    assert first.citations == [{"number": 1, "doc_id": "d", "page": 3}]

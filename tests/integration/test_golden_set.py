@@ -99,14 +99,12 @@ def test_every_answer_is_on_its_page(questions: list[GoldenQuestion]) -> None:
             _normal(re.sub(r"\s+", " ", p.text))
             for p in clean_pages(loader.load(raw / entry.filename)).pages
         ]
+    from policy_qa.evaluation.answers import contains_answer
+
     missing = [
         q.id
         for q in questions
-        if not any(
-            _normal(wording) in pages[q.doc_id][page - 1]
-            for wording in q.answer.split("|")
-            for page in q.pages
-        )
+        if not any(contains_answer(pages[q.doc_id][page - 1], q.answer) for page in q.pages)
     ]
     assert missing == []
 
