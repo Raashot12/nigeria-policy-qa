@@ -14,6 +14,7 @@ from langchain_core.messages import BaseMessage
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import Runnable, RunnableLambda
+from langchain_core.vectorstores import InMemoryVectorStore
 
 from policy_qa.config import Settings
 from policy_qa.core.models import Answer, SearchHit
@@ -61,10 +62,7 @@ def ask_langchain(
     ``chat_model`` lets tests pass a stand-in. Raises the same errors as ``pipeline.ask``.
     """
     store = index.load_langchain_index(settings, index.make_embeddings(settings))
-    best = [
-        SearchHit(to_chunk(doc), score, f"langchain similarity {score:.2f}")
-        for doc, score in store.similarity_search_with_score(question, k=1)
-    ]
+    best = best_passage(store, question)
     if not best or best[0].score < settings.answer_min_similarity:
         return Answer(question, NOT_FOUND, (), tuple(best), "not_found")
     hits = LangChainRetriever(store).search(question, k=settings.answer_passages)
@@ -78,6 +76,14 @@ def ask_langchain(
     except (anthropic.AnthropicError, TypeError) as error:
         raise translate_api_error(error, settings.llm_model) from None
     return check_answer(question, reply, hits, titles=titles)
+
+
+def best_passage(store: InMemoryVectorStore, question: str) -> list[SearchHit]:
+    """The passage most similar to ``question`` (or none): the "not found" threshold uses it."""
+    return [
+        SearchHit(to_chunk(doc), score, f"langchain similarity {score:.2f}")
+        for doc, score in store.similarity_search_with_score(question, k=1)
+    ]
 
 
 def _finished(message: BaseMessage) -> BaseMessage:

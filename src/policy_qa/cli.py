@@ -160,14 +160,15 @@ def find(
     """
     try:
         settings = get_settings()
-        chosen = "keyword" if keyword else (method or settings.search_method)
+        default = "langchain" if settings.backend == "langchain" else settings.search_method
+        chosen = "keyword" if keyword else (method or default)
         if chosen not in (*pipeline.BACKENDS, "langchain"):
             raise QueryError(
                 f"--method must be semantic, bm25, hybrid, keyword or langchain, not {chosen!r}"
             )
-        loaded = pipeline.load_index(settings)
         backend = chosen
-        hits = pipeline.retriever_for(loaded, backend).search(question, k=k)
+        hits = pipeline.find(question, k, backend, settings)
+        labels = pipeline.document_labels(settings)
     except PolicyQAError as error:
         raise _fail(error) from error
 
@@ -175,10 +176,10 @@ def find(
         typer.echo(f"No matches for: {_ascii(question)}")
         return
     for rank, hit in enumerate(hits, start=1):
-        doc_id = hit.chunk.doc_id
-        where = "web page" if loaded.formats[doc_id] == "html" else f"page {hit.chunk.page}"
         why = f"  [{_ascii(hit.explanation)}]" if backend in ("bm25", "hybrid", "langchain") else ""
-        typer.echo(f"{rank}. ({hit.score:.2f})  {_ascii(loaded.titles[doc_id])}, {where}{why}")
+        typer.echo(
+            f"{rank}. ({hit.score:.2f})  {_where(labels, hit.chunk.doc_id, hit.chunk.page)}{why}"
+        )
         typer.echo(
             textwrap.fill(
                 _ascii(hit.chunk.text), width=96, initial_indent="   ", subsequent_indent="   "
@@ -286,7 +287,10 @@ def _eval_answers(split: str, *, details: bool, yes: bool, threshold_only: bool)
         question = (
             f"This will make {calls} calls to {settings.llm_model} (about US${cost:.2f}). Continue?"
         )
-        typer.echo(f"Search method: {settings.search_method}")
+        if settings.backend == "langchain":
+            typer.echo("Backend: langchain")
+        else:
+            typer.echo(f"Search method: {settings.search_method}")
         if not yes and not typer.confirm(question, default=False):
             typer.echo("Cancelled: no model calls were made.")
             return
@@ -345,11 +349,11 @@ def ask_command(
     try:
         settings = get_settings()
         answer = pipeline.ask(question, settings)
-        loaded = pipeline.load_index(settings) if answer.status != "not_found" else None
+        labels = pipeline.document_labels(settings)
     except PolicyQAError as error:
         raise _fail(error) from error
 
-    if answer.status == "not_found" or loaded is None:
+    if answer.status == "not_found":
         typer.echo(answer.text)
         return
     if answer.status == "unverified":
@@ -359,7 +363,7 @@ def ask_command(
         )
         for rank, hit in enumerate(answer.hits[:3], start=1):
             typer.echo(
-                f"{rank}. ({hit.score:.2f})  {_where(loaded, hit.chunk.doc_id, hit.chunk.page)}"
+                f"{rank}. ({hit.score:.2f})  {_where(labels, hit.chunk.doc_id, hit.chunk.page)}"
             )
             typer.echo(_wrap(hit.chunk.text))
             typer.echo("")
@@ -374,7 +378,7 @@ def ask_command(
             if len(citation.quote) <= EXCERPT_CHARS
             else (citation.quote[:EXCERPT_CHARS].rstrip() + "...")
         )
-        typer.echo(f"[{citation.number}] {_where(loaded, citation.doc_id, citation.page)}")
+        typer.echo(f"[{citation.number}] {_where(labels, citation.doc_id, citation.page)}")
         typer.echo(
             textwrap.fill(
                 _ascii(" ".join(excerpt.split())),
@@ -385,10 +389,11 @@ def ask_command(
         )
 
 
-def _where(loaded: pipeline.LoadedIndex, doc_id: str, page: int | None) -> str:
+def _where(labels: tuple[dict[str, str], dict[str, str]], doc_id: str, page: int | None) -> str:
     """'<title>, page <p>', or '<title>, web page' for a web page, in ASCII."""
-    where = "web page" if loaded.formats.get(doc_id) == "html" else f"page {page}"
-    return f"{_ascii(loaded.titles.get(doc_id, doc_id))}, {where}"
+    titles, formats = labels
+    where = "web page" if formats.get(doc_id) == "html" else f"page {page}"
+    return f"{_ascii(titles.get(doc_id, doc_id))}, {where}"
 
 
 def _plain(text: str) -> str:

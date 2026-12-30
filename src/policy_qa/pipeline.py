@@ -18,6 +18,7 @@ import importlib
 import importlib.util
 import json
 import logging
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Literal
@@ -239,11 +240,7 @@ def retriever_for(index: LoadedIndex, backend: Backend) -> Retriever:
     ``langchain`` is LangChain's hybrid search over its own index (Stage 3b).
     """
     if backend == "langchain":
-        lc_index = langchain_part("index")
-        embeddings = lc_index.make_embeddings(index.settings)
-        store = lc_index.load_langchain_index(index.settings, embeddings)
-        retriever: Retriever = langchain_part("retriever").LangChainRetriever(store)
-        return retriever
+        return langchain_retriever(index.settings)
     if backend == "semantic":
         return index.semantic
     if backend == "keyword":
@@ -258,8 +255,19 @@ def retriever_for(index: LoadedIndex, backend: Backend) -> Retriever:
 
 
 def find(question: str, k: int, backend: Backend, settings: Settings) -> list[SearchHit]:
-    """Search the saved index for ``question`` with the chosen backend."""
+    """Search the saved index for ``question`` with the chosen backend.
+
+    ``langchain`` needs only its own index, not ours.
+    """
+    if backend == "langchain":
+        return langchain_retriever(settings).search(question, k=k)
     return retriever_for(load_index(settings), backend).search(question, k=k)
+
+
+def document_labels(settings: Settings) -> tuple[dict[str, str], dict[str, str]]:
+    """The library's titles and formats, each keyed by ``doc_id`` (from ``sources.csv``)."""
+    sources = load_sources(settings.corpus_dir / SOURCES_FILE)
+    return {s.doc_id: s.title for s in sources}, {s.doc_id: s.format for s in sources}
 
 
 def _manifest(settings: Settings, sources: list[SourceEntry]) -> dict[str, Any]:
@@ -288,6 +296,8 @@ def make_llm(settings: Settings) -> LLMClient:
 def ask(question: str, settings: Settings) -> Answer:
     """Answer ``question`` from the library, with checked citations, or say it isn't there.
 
+    ``settings.backend`` chooses between our own pipeline and the LangChain version.
+
     The model is only called when the best passage is at least ``answer_min_similarity`` similar
     to the question, so a question the library clearly can't answer costs nothing.
     Raises ``QueryError`` for a question with no words (before any search or model call),
@@ -296,6 +306,9 @@ def ask(question: str, settings: Settings) -> Answer:
     """
     if not tokenize(question):
         raise QueryError(f"The question has no words to search for: {question!r}")
+    if settings.backend == "langchain":
+        answer: Answer = langchain_part("chain").ask_langchain(question, settings)
+        return answer
     index = load_index(settings)
     # The "not found" threshold always uses the best semantic similarity: other methods' scores
     # (BM25 sums, rank-fusion scores) aren't on the same 0-1 scale.
@@ -309,7 +322,29 @@ def ask(question: str, settings: Settings) -> Answer:
     return check_answer(question, reply, hits, titles=index.titles)
 
 
+def best_passage_search(settings: Settings) -> Callable[[str], list[SearchHit]]:
+    """The search behind the "not found" threshold: it gives the one most similar passage."""
+    if settings.backend == "langchain":
+        chain, store = langchain_part("chain"), _langchain_store(settings)
+        return lambda question: chain.best_passage(store, question)
+    semantic = load_index(settings).semantic
+    return lambda question: semantic.search(question, k=1)
+
+
 # --- Stage 3b: the LangChain version -------------------------------------------------------------
+
+
+def langchain_retriever(settings: Settings) -> Retriever:
+    """LangChain's hybrid search over its own saved index."""
+    retriever: Retriever = langchain_part("retriever").LangChainRetriever(
+        _langchain_store(settings)
+    )
+    return retriever
+
+
+def _langchain_store(settings: Settings) -> Any:
+    index = langchain_part("index")
+    return index.load_langchain_index(settings, index.make_embeddings(settings))
 
 
 def has_langchain_index(settings: Settings) -> bool:

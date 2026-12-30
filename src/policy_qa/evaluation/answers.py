@@ -216,10 +216,10 @@ class ThresholdReport:
 def threshold_report(settings: Settings, split: str = "dev") -> ThresholdReport:
     """Search each question and record its best score. No model calls."""
     golden, not_found = load_questions(settings, split)
-    semantic = pipeline.load_index(settings).semantic
+    search = pipeline.best_passage_search(settings)
 
     def best(question: str) -> float:
-        hits = semantic.search(question, k=1) if tokenize(question) else []
+        hits = search(question) if tokenize(question) else []
         return hits[0].score if hits else 0.0
 
     return ThresholdReport(
@@ -269,7 +269,9 @@ def save_records(settings: Settings, split: str, report: AnswerReport) -> Path:
     runs.mkdir(parents=True, exist_ok=True)
     path = runs / f"{datetime.now():%Y-%m-%d-%H%M%S}-{split}.jsonl"
     used = {
-        "search_method": settings.search_method,
+        "backend": settings.backend,
+        # The LangChain version has its own search, so our setting doesn't apply to it.
+        "search_method": settings.search_method if settings.backend == "handmade" else "langchain",
         "llm_model": settings.llm_model,
         "llm_effort": settings.llm_effort,
         "answer_passages": settings.answer_passages,
