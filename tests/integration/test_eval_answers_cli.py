@@ -141,6 +141,8 @@ def test_paid_runs_save_every_answer(data_dir: Path, monkeypatch: pytest.MonkeyP
     assert [r["question_id"] for r in records] == ["q1", "q2", "n1"]
     assert {"question", "status", "text", "citations", "expected", "result"} <= set(records[0])
     assert records[0]["settings"]["llm_model"] == "claude-opus-5-5"
+    assert records[0]["settings"]["search_method"] == "hybrid"  # which search fed the model
+    assert "Search method: hybrid" in output
 
 
 def test_cancelled_runs_save_nothing(data_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:

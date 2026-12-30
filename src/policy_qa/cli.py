@@ -269,6 +269,7 @@ def _eval_answers(split: str, *, details: bool, yes: bool, threshold_only: bool)
         question = (
             f"This will make {calls} calls to {settings.llm_model} (about US${cost:.2f}). Continue?"
         )
+        typer.echo(f"Search method: {settings.search_method}")
         if not yes and not typer.confirm(question, default=False):
             typer.echo("Cancelled: no model calls were made.")
             return
