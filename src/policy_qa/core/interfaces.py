@@ -54,3 +54,12 @@ class Embedder(Protocol):
     def embed(self, texts: Sequence[str]) -> npt.NDArray[np.float32]:
         """Return one normalised vector per text, in the same order."""
         ...
+
+
+@runtime_checkable
+class LLMClient(Protocol):
+    """A language model that turns a prompt into text (the answer writer in Stage 3 part 2)."""
+
+    def generate(self, prompt: str, *, max_tokens: int) -> str:
+        """Return the model's reply to ``prompt``, using at most ``max_tokens`` output tokens."""
+        ...

@@ -8,6 +8,7 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "anthropic>=2.25.0",
     "matplotlib>=3.11.2",
     "numpy>=2.5.5",
     "pandas>=3.1.2",
@@ -81,11 +82,15 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-# Slow tests (real model downloads) are skipped unless asked for: uv run pytest -m slow
-addopts = '-ra --strict-markers -m "not slow"'
+# Slow tests (real model downloads) and live tests (the paid Claude API) are skipped unless
+# asked for: uv run pytest -m slow / -m live
+addopts = '-ra --strict-markers -m "not slow and not live"'
 # Lets tests import shared helpers from tests/fakes.py as `tests.fakes`.
 pythonpath = ["."]
-markers = ["slow: needs real models or large files (run with -m slow)"]
+markers = [
+    "slow: needs real models or large files (run with -m slow)",
+    "live: calls the real Claude API, which costs money (run with -m live)",
+]
 
 [tool.coverage.run]
 source = ["policy_qa"]

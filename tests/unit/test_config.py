@@ -70,3 +70,34 @@ def test_configure_logging_quiets_noisy_libraries() -> None:
     for name in ("httpx", "huggingface_hub", "sentence_transformers", "transformers"):
         assert logging.getLogger(name).getEffectiveLevel() >= logging.WARNING, name
     assert logging.getLogger("policy_qa.pipeline").getEffectiveLevel() == logging.INFO
+
+
+def test_llm_settings_defaults() -> None:
+    s = Settings(_env_file=None)  # type: ignore[call-arg]
+    assert (s.llm_model, s.llm_effort) == ("claude-opus-5-5", "medium")
+    assert (s.answer_passages, s.answer_min_similarity) == (8, 0.0)
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [("ANSWER_PASSAGES", "0"), ("ANSWER_MIN_SIMILARITY", "1.5"), ("LLM_EFFORT", "extreme")],
+)
+def test_answer_settings_limits(monkeypatch: pytest.MonkeyPatch, name: str, value: str) -> None:
+    monkeypatch.setenv(f"POLICY_QA_{name}", value)
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)  # type: ignore[call-arg]
+
+
+def test_llm_settings_do_not_touch_the_manifest(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Changing the answering model must not make the search index out of date."""
+    from policy_qa import pipeline
+
+    before = pipeline._manifest(Settings(_env_file=None), [])  # type: ignore[call-arg]
+    for name, value in [
+        ("LLM_MODEL", "claude-haiku-5-5"),
+        ("LLM_EFFORT", "low"),
+        ("ANSWER_PASSAGES", "5"),
+        ("ANSWER_MIN_SIMILARITY", "0.3"),
+    ]:
+        monkeypatch.setenv(f"POLICY_QA_{name}", value)
+    assert pipeline._manifest(Settings(_env_file=None), []) == before  # type: ignore[call-arg]
