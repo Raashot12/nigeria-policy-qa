@@ -474,6 +474,6 @@ embedding model, and `uv run pytest -m live` asks Claude Haiku one question (a f
 - [Stage 3 part 2 design](docs/design/2026-12-29-stage-3-part-2-answers-design.md), [plan](docs/plans/2026-12-30-stage-3-part-2-answers.md) and [evaluation](docs/eval/stage-3-part-2.md)
 - [Hybrid search design](docs/design/2026-12-30-hybrid-search-design.md), [plan](docs/plans/2026-12-30-hybrid-search.md) and [evaluation](docs/eval/hybrid-search.md)
 - [Stage 3b design](docs/design/2026-12-30-stage-3b-langchain-design.md), [plan](docs/plans/2026-12-30-stage-3b-langchain.md) and [comparison](docs/eval/langchain-comparison.md)
-- Learning notes: [Stage 1](docs/learning-notes/stage-1.md), [Stage 2](docs/learning-notes/stage-2.md), [Stage 3 part 1](docs/learning-notes/stage-3-part-1.md), [Stage 3 part 2](docs/learning-notes/stage-3-part-2.md)
+- Learning notes: [Stage 1](docs/learning-notes/stage-1.md), [Stage 2](docs/learning-notes/stage-2.md), [Stage 3 part 1](docs/learning-notes/stage-3-part-1.md), [Stage 3 part 2](docs/learning-notes/stage-3-part-2.md), [Stage 3b](docs/learning-notes/stage-3b.md)
 - [Decision records](docs/decisions/)
 - Data sources: [budget tables](data/README.md), [document library](data/corpus/README.md)
