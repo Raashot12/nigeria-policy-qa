@@ -3,6 +3,7 @@
 A thin layer: parse arguments, call the pipeline, print results. No logic lives here.
 """
 
+import math
 import re
 import textwrap
 from pathlib import Path
@@ -16,6 +17,7 @@ from policy_qa import pipeline
 from policy_qa.analysis.budget import change_between, to_real_terms, top_n
 from policy_qa.config import get_settings
 from policy_qa.core.exceptions import PolicyQAError, QueryError
+from policy_qa.evaluation import answers as answer_eval
 from policy_qa.evaluation.run_eval import evaluate
 from policy_qa.logging_setup import configure_logging
 
@@ -174,14 +176,30 @@ def eval_command(
         str, typer.Option("--split", help="dev (for improving), or test (the final check).")
     ] = "dev",
     details: Annotated[
-        bool, typer.Option("--details", help="List each question whose answer wasn't in the top 5.")
+        bool, typer.Option("--details", help="List each question that went wrong.")
+    ] = False,
+    answers: Annotated[
+        bool,
+        typer.Option(
+            "--answers", help="Score written answers (calls the Claude API: costs money)."
+        ),
+    ] = False,
+    yes: Annotated[
+        bool, typer.Option("--yes", help="With --answers: don't ask before calling the model.")
+    ] = False,
+    threshold_report: Annotated[
+        bool,
+        typer.Option("--threshold-report", help="With --answers: best search scores only (free)."),
     ] = False,
 ) -> None:
-    """Score search on the golden questions: recall@5 and MRR, for each retriever.
+    """Score search on the golden questions (recall@5 and MRR), or with --answers, the answers.
 
     recall@5 is the share of questions whose right page is in the top 5 results; MRR is the
     average of 1/rank of the first right result (1.0 = always first).
     """
+    if answers:
+        _eval_answers(split, details=details, yes=yes, threshold_only=threshold_report)
+        return
     choices: dict[str, list[pipeline.Backend]] = {
         "keyword": ["keyword"],
         "semantic": ["semantic"],
@@ -209,6 +227,78 @@ def eval_command(
             pages = ",".join(str(page) for page in q.pages)
             typer.echo(f"MISS {q.id}: {_ascii(q.question)}")
             typer.echo(f"  expected {q.doc_id} p{pages}; got {got}")
+
+
+# Rough cost of one answer, in US dollars, for the cost estimate before a paid run.
+COST_PER_CALL = {"haiku": 0.001}
+DEFAULT_COST_PER_CALL = 0.015
+
+
+def _eval_answers(split: str, *, details: bool, yes: bool, threshold_only: bool) -> None:
+    """``policy-qa eval --answers``: ask first, then score the written answers."""
+    try:
+        settings = get_settings()
+        if threshold_only:
+            report = answer_eval.threshold_report(settings, split)
+            typer.echo("Best passage similarity, answerable questions:")
+            for qid, score in report.answerable:
+                typer.echo(f"  {qid:<5}{score:.2f}")
+            typer.echo("Best passage similarity, unanswerable questions:")
+            for qid, score in report.unanswerable:
+                typer.echo(f"  {qid:<5}{score:.2f}")
+            typer.echo(
+                f"Suggested threshold: {report.suggested:.2f} "
+                f"(current: {settings.answer_min_similarity:.2f})"
+            )
+            return
+        calls = answer_eval.model_calls_needed(settings, split)
+        rate = next(
+            (cost for name, cost in COST_PER_CALL.items() if name in settings.llm_model),
+            DEFAULT_COST_PER_CALL,
+        )
+        cost = math.ceil(calls * rate * 100) / 100
+        question = (
+            f"This will make {calls} calls to {settings.llm_model} (about US${cost:.2f}). Continue?"
+        )
+        if not yes and not typer.confirm(question, default=False):
+            typer.echo("Cancelled: no model calls were made.")
+            return
+        if yes:
+            typer.echo(question + " (--yes)")
+        result = answer_eval.evaluate_answers(settings, split)
+    except PolicyQAError as error:
+        raise _fail(error) from error
+
+    n = result.answerable
+
+    def share(count: int) -> float:
+        return count / n if n else 0.0
+
+    typer.echo(
+        f"{'Answers':<12}{'Questions':<9}{'correct':>9}{'cited right':>13}"
+        f"{'not found':>11}{'unverified':>12}"
+    )
+    typer.echo(
+        f"{'answers':<12}{n:>9}{result.answer_correctness:>9.2f}{result.citation_accuracy:>13.2f}"
+        f"{share(result.wrongly_not_found):>11.2f}{share(result.unverified):>12.2f}"
+    )
+    said = result.correct_not_found / result.unanswerable if result.unanswerable else 0.0
+    typer.echo(f"{'Unanswerable':<14}{'Questions':<9}{'said not found':>16}")
+    typer.echo(f"{'unanswerable':<14}{result.unanswerable:>9}{said:>16.2f}")
+    if not details:
+        return
+    for detail in result.details:
+        typer.echo(f"\n{detail.kind.upper()} {detail.question_id}: {_ascii(detail.question)}")
+        typer.echo(
+            textwrap.fill(
+                _ascii(_plain(detail.answer.text)),
+                width=96,
+                initial_indent="  answer: ",
+                subsequent_indent="          ",
+            )
+        )
+        cited = ", ".join(f"{c.doc_id}:p{c.page}" for c in detail.answer.citations) or "nothing"
+        typer.echo(f"  cited: {cited}")
 
 
 EXCERPT_CHARS = 160

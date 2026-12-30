@@ -62,6 +62,11 @@ class Settings(BaseSettings):
         """The golden question set used by ``policy-qa eval`` (committed)."""
         return self.data_dir / "eval" / "golden_qa.jsonl"
 
+    @property
+    def not_found_path(self) -> Path:
+        """Questions the library can't answer, for ``policy-qa eval --answers`` (committed)."""
+        return self.data_dir / "eval" / "not_found.jsonl"
+
     @field_validator("log_level", mode="before")
     @classmethod
     def _uppercase_log_level(cls, value: object) -> object:
