@@ -60,3 +60,8 @@ def test_rules_come_before_the_sources() -> None:
 
 def test_no_hits_still_builds() -> None:
     assert build_prompt(QUESTION, [], TITLES, FORMATS).rstrip().endswith(QUESTION)
+
+
+def test_rules_ask_for_plain_text() -> None:
+    """The answer is printed in a terminal: Markdown like **bold** would show as asterisks."""
+    assert "plain text" in prompt() and "Markdown" in prompt()
