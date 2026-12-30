@@ -1,0 +1,8 @@
+{"id": "n01", "question": "What is the 2027 budget for the Nigeria Police?", "split": "dev"}
+{"id": "n02", "question": "How much was the 2023 capital budget for the Ministry of Works?", "split": "dev"}
+{"id": "n03", "question": "What is the Lagos State budget for 2026?", "split": "test"}
+{"id": "n04", "question": "How much does a ticket on the Lagos-Ibadan train cost?", "split": "dev"}
+{"id": "n05", "question": "What salary does a federal minister earn?", "split": "dev"}
+{"id": "n06", "question": "How much did Nigeria spend on the 2023 general elections?", "split": "test"}
+{"id": "n07", "question": "How many teachers will Kano State hire in 2026?", "split": "test"}
+{"id": "n08", "question": "How much was budgeted for the Super Eagles at the World Cup?", "split": "dev"}

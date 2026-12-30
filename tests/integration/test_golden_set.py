@@ -64,3 +64,56 @@ def test_every_page_holding_the_evidence_is_accepted(questions: list[GoldenQuest
         q.id: unlisted[q.id] for q in questions if not set(unlisted[q.id]) <= set(q.pages)
     } == {}
     assert all(unlisted[q.id] for q in questions), "every evidence quote must be on a page"
+
+
+# --- part 2: expected answers and unanswerable questions ---------------------------------------
+
+
+def _normal(text: str) -> str:
+    return " ".join(text.lower().replace(",", "").replace("\u20a6", "n").split())
+
+
+def test_every_golden_question_has_an_answer(questions: list[GoldenQuestion]) -> None:
+    assert [q.id for q in questions if not q.answer.strip()] == []
+
+
+def test_every_answer_is_on_its_page(questions: list[GoldenQuestion]) -> None:
+    """At least one wording of each expected answer is on an expected page.
+
+    Needs the real documents (not in git): skipped when they haven't been downloaded.
+    """
+    import re
+
+    from policy_qa.ingest.html_loader import HtmlLoader
+    from policy_qa.ingest.pdf_loader import PdfLoader
+    from policy_qa.text.cleaning import clean_pages
+
+    raw = ROOT / "data" / "raw" / "corpus"
+    sources = {e.doc_id: e for e in load_sources(ROOT / "data" / "corpus" / "sources.csv")}
+    if not all((raw / e.filename).is_file() for e in sources.values()):
+        pytest.skip("the library documents aren't downloaded (scripts/fetch_corpus.py)")
+    pages: dict[str, list[str]] = {}
+    for doc_id, entry in sources.items():
+        loader = PdfLoader() if entry.format == "pdf" else HtmlLoader()
+        pages[doc_id] = [
+            _normal(re.sub(r"\s+", " ", p.text))
+            for p in clean_pages(loader.load(raw / entry.filename)).pages
+        ]
+    missing = [
+        q.id
+        for q in questions
+        if not any(
+            _normal(wording) in pages[q.doc_id][page - 1]
+            for wording in q.answer.split("|")
+            for page in q.pages
+        )
+    ]
+    assert missing == []
+
+
+def test_not_found_set_has_about_8_with_a_third_test() -> None:
+    from policy_qa.evaluation.dataset import load_not_found
+
+    questions = load_not_found(ROOT / "data" / "eval" / "not_found.jsonl")
+    assert 7 <= len(questions) <= 10
+    assert 0.25 <= sum(q.split == "test" for q in questions) / len(questions) <= 0.40
