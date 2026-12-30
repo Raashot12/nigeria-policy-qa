@@ -1,4 +1,5 @@
 # THROWAWAY trial: the same versions as uv.lock, with the CPU-only build of PyTorch.
+# One PyTorch file per Python version, so it installs whichever version Streamlit uses.
 streamlit==1.69.0
 psutil
 matplotlib==3.11.2
@@ -8,4 +9,6 @@ pydantic-settings==2.16.3
 pypdf==7.4.2
 sentence-transformers==6.3.0
 anthropic==2.25.0
-torch @ https://download-r2.pytorch.org/whl/cpu/torch-2.16.0%2Bcpu-cp312-cp312-manylinux_2_28_x86_64.whl
+torch @ https://download-r2.pytorch.org/whl/cpu/torch-2.16.0%2Bcpu-cp312-cp312-manylinux_2_28_x86_64.whl ; python_version == "3.12"
+torch @ https://download-r2.pytorch.org/whl/cpu/torch-2.16.0%2Bcpu-cp313-cp313-manylinux_2_28_x86_64.whl ; python_version == "3.13"
+torch @ https://download-r2.pytorch.org/whl/cpu/torch-2.16.0%2Bcpu-cp314-cp314-manylinux_2_28_x86_64.whl ; python_version == "3.14"
