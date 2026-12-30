@@ -32,6 +32,9 @@ def data_dir(
         shutil.copy(fixture_corpus_dir / name, raw / name)
     monkeypatch.setenv("POLICY_QA_DATA_DIR", str(tmp_path))
     monkeypatch.setattr(pipeline, "make_embedder", lambda settings: FakeEmbedder())
+    # FakeEmbedder's similarities aren't on MiniLM's scale: these tests are about the plumbing,
+    # so the threshold is off unless a test sets it.
+    monkeypatch.setenv("POLICY_QA_ANSWER_MIN_SIMILARITY", "0")
     get_settings.cache_clear()
     yield tmp_path
     get_settings.cache_clear()

@@ -76,7 +76,7 @@ def test_configure_logging_quiets_noisy_libraries() -> None:
 def test_llm_settings_defaults() -> None:
     s = Settings(_env_file=None)  # type: ignore[call-arg]
     assert (s.llm_model, s.llm_effort) == ("claude-opus-5-5", "medium")
-    assert (s.answer_passages, s.answer_min_similarity) == (8, 0.0)
+    assert (s.answer_passages, s.answer_min_similarity) == (20, 0.47)
 
 
 @pytest.mark.parametrize(
