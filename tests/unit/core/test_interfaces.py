@@ -32,3 +32,14 @@ def test_any_class_with_an_embed_method_is_an_embedder() -> None:
 
     assert isinstance(Dummy(), Embedder)
     assert not isinstance(object(), Embedder)
+
+
+def test_any_class_with_a_generate_method_is_an_llm_client() -> None:
+    from policy_qa.core.interfaces import LLMClient
+
+    class Dummy:
+        def generate(self, prompt: str, *, max_tokens: int) -> str:
+            return ""
+
+    assert isinstance(Dummy(), LLMClient)
+    assert not isinstance(object(), LLMClient)

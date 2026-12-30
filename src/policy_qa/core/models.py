@@ -6,6 +6,7 @@ share between components and easy to compare in tests (two equal objects are ``=
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from typing import Literal
 
 
 @dataclass(frozen=True)
@@ -70,3 +71,35 @@ class SearchHit:
     chunk: Chunk
     score: float
     explanation: str
+
+
+@dataclass(frozen=True)
+class Citation:
+    """One source behind an answer: the ``[number]`` in the answer text, and the passage it means.
+
+    ``quote`` is the cited passage's text, so the evidence travels with the answer.
+    """
+
+    number: int
+    doc_id: str
+    page: int | None
+    quote: str
+
+
+AnswerStatus = Literal["answered", "not_found", "unverified"]
+
+
+@dataclass(frozen=True)
+class Answer:
+    """The final result of asking a question: always carries its evidence.
+
+    ``status`` is ``"answered"`` (every citation checks out), ``"not_found"`` (the documents don't
+    answer it), or ``"unverified"`` (the model answered, but its citations don't check out, so the
+    text must not be shown as an answer). ``hits`` are the passages the model was given.
+    """
+
+    question: str
+    text: str
+    citations: tuple[Citation, ...]
+    hits: tuple[SearchHit, ...]
+    status: AnswerStatus

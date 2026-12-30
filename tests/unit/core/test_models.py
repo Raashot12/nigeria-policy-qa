@@ -27,3 +27,17 @@ def test_document_defaults() -> None:
     d = Document(doc_id="d", source="d.txt", text="t")
     assert d.pages == ()
     assert dict(d.metadata) == {}
+
+
+def test_answer_and_citation_are_frozen() -> None:
+    import dataclasses
+
+    import pytest
+
+    from policy_qa.core.models import Answer, Citation
+
+    citation = Citation(number=1, doc_id="d", page=3, quote="Hospitals will receive new equipment.")
+    answer = Answer(question="q", text="t [1].", citations=(citation,), hits=(), status="answered")
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        answer.status = "not_found"  # type: ignore[misc]
+    assert answer.citations[0].page == 3

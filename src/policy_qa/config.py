@@ -13,6 +13,7 @@ from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
+Effort = Literal["low", "medium", "high", "xhigh", "max"]
 
 
 class Settings(BaseSettings):
@@ -32,6 +33,14 @@ class Settings(BaseSettings):
     # right page higher for questions that name a year, but costs recall on the others, so it is
     # off by default (docs/eval/stage-3-part-1.md, section 5).
     passage_headers: bool = False
+
+    # Stage 3 part 2: answers. None of these change the search index.
+    llm_model: str = "claude-opus-5-5"  # the Claude model that writes answers
+    llm_effort: Effort = "medium"  # how hard the model thinks (more effort costs more)
+    answer_passages: int = Field(default=8, ge=1)  # passages given to the model
+    # Below this similarity for the best passage, the answer is "Not found" without calling the
+    # model (set from the dev questions in docs/eval/stage-3-part-2.md).
+    answer_min_similarity: float = Field(default=0.0, ge=0.0, le=1.0)
 
     @property
     def corpus_dir(self) -> Path:

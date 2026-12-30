@@ -28,3 +28,7 @@ class QueryError(PolicyQAError, ValueError):
 
 class ModelLoadError(PolicyQAError):
     """The embedding model could not be loaded (no internet for its download, or a wrong name)."""
+
+
+class LLMError(PolicyQAError):
+    """The language model couldn't answer: not signed in, offline, rate limited, refused, etc."""
