@@ -15,6 +15,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]
 Effort = Literal["low", "medium", "high", "xhigh", "max"]
 SearchMethod = Literal["semantic", "bm25", "hybrid"]
+PipelineBackend = Literal["handmade", "langchain"]
 
 
 class Settings(BaseSettings):
@@ -34,6 +35,10 @@ class Settings(BaseSettings):
     # right page higher for questions that name a year, but costs recall on the others, so it is
     # off by default (docs/eval/stage-3-part-1.md, section 5).
     passage_headers: bool = False
+
+    # Which pipeline searches and answers: our own, or the LangChain version built to compare with
+    # it (needs `uv sync --extra langchain`). It doesn't change our search index.
+    backend: PipelineBackend = "handmade"
 
     # Which search hands passages to `ask` and `eval --answers`: semantic (meaning), bm25 (keywords)
     # or hybrid (both, merged). Hybrid won on the dev questions (docs/eval/hybrid-search.md).

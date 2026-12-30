@@ -117,3 +117,22 @@ def test_search_method_does_not_touch_the_manifest(monkeypatch: pytest.MonkeyPat
     before = pipeline._manifest(Settings(_env_file=None), [])  # type: ignore[call-arg]
     monkeypatch.setenv("POLICY_QA_SEARCH_METHOD", "bm25")  # not the default, so it really changes
     assert pipeline._manifest(Settings(_env_file=None), []) == before  # type: ignore[call-arg]
+
+
+def test_backend_default_and_choices(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert Settings(_env_file=None).backend == "handmade"  # type: ignore[call-arg]
+    monkeypatch.setenv("POLICY_QA_BACKEND", "langchain")
+    assert Settings(_env_file=None).backend == "langchain"  # type: ignore[call-arg]
+    monkeypatch.setenv("POLICY_QA_BACKEND", "fuzzy")
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)  # type: ignore[call-arg]
+
+
+def test_backend_does_not_touch_the_manifest(monkeypatch: pytest.MonkeyPatch) -> None:
+    from policy_qa import pipeline
+
+    before = pipeline._manifest(Settings(_env_file=None), [])  # type: ignore[call-arg]
+    monkeypatch.setenv("POLICY_QA_BACKEND", "langchain")
+    changed = Settings(_env_file=None)  # type: ignore[call-arg]
+    assert changed.backend == "langchain"
+    assert pipeline._manifest(changed, []) == before
