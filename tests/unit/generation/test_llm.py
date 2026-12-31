@@ -10,7 +10,7 @@ import anthropic
 import httpx2
 import pytest
 
-from policy_qa.core.exceptions import LLMError
+from policy_qa.core.exceptions import LLMError, UsageLimitError
 from policy_qa.core.interfaces import LLMClient
 from policy_qa.generation.llm import ClaudeClient
 
@@ -176,3 +176,35 @@ def test_stop_sequence_is_a_finished_reply() -> None:
         ClaudeClient("claude-opus-5-5", "medium", client=sdk).generate("p", max_tokens=10)
         == "Done [1]."
     )
+
+
+def bad_request(message: str) -> anthropic.BadRequestError:
+    request = httpx2.Request("POST", "https://api.anthropic.com/v1/messages")
+    return anthropic.BadRequestError(
+        message, response=httpx2.Response(400, request=request), body=None
+    )
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "You have reached your specified workspace API usage limits. You will regain access on "
+        "2027-02-01 at 00:00 UTC.",
+        "You have reached your specified API usage limits.",
+        "Your credit balance is too low to access the Anthropic API.",
+    ],
+)
+def test_monthly_limit_error(message: str) -> None:
+    """The app's spending stop: the page says so, and its free parts keep working."""
+    client = ClaudeClient("claude-opus-5-5", "medium", client=StandIn(error=bad_request(message)))
+    with pytest.raises(UsageLimitError) as caught:
+        client.generate("prompt", max_tokens=4000)
+    assert str(caught.value) == "the monthly limit for the Claude API has been reached"
+
+
+def test_other_bad_request_is_not_a_limit() -> None:
+    error = bad_request("max_tokens: must be greater than 0")
+    client = ClaudeClient("claude-opus-5-5", "medium", client=StandIn(error=error))
+    with pytest.raises(LLMError, match="Claude API error: BadRequestError") as caught:
+        client.generate("prompt", max_tokens=4000)
+    assert not isinstance(caught.value, UsageLimitError)

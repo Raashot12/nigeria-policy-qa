@@ -7,10 +7,11 @@ Each function here is a short, readable recipe that calls the building blocks in
     build_index: sources -> PdfLoader / HtmlLoader -> clean_pages -> chunk_document
                  -> SemanticRetriever (embed) -> saved index in data/index/
     load_index -> retriever_for (semantic or keyword) -> search -> hits
-    ask: load_index -> search (20 passages) -> below threshold? "Not found" (no model call)
+    ask: load_engine -> ask_loaded
+    ask_loaded: search (20 passages) -> below threshold? "Not found" (no model call)
          -> build_prompt -> LLMClient.generate -> check_answer -> Answer
 
-The CLI (and, in Stage 4, the web app) call these functions instead of the building blocks
+The CLI and the web app call these functions instead of the building blocks
 directly, so the order of steps is defined in exactly one place.
 """
 
@@ -293,6 +294,44 @@ def make_llm(settings: Settings) -> LLMClient:
     return ClaudeClient(settings.llm_model, settings.llm_effort)
 
 
+@dataclass(frozen=True)
+class AnswerEngine:
+    """Everything needed to answer questions except the model, loaded once and used many times."""
+
+    index: LoadedIndex
+    search: Retriever
+
+
+def load_engine(settings: Settings) -> AnswerEngine:
+    """Load our own index and build its search. Raises ``DataValidationError`` as ``load_index``."""
+    index = load_index(settings)
+    return AnswerEngine(index, retriever_for(index, settings.search_method))
+
+
+def ask_loaded(question: str, engine: AnswerEngine, llm: LLMClient) -> Answer:
+    """Answer ``question`` with an engine already in memory, by the same rules as ``ask``.
+
+    The web app uses it to load the index once instead of at every question.
+    """
+    _require_words(question)
+    index, settings = engine.index, engine.index.settings
+    # The "not found" threshold always uses the best semantic similarity: other methods' scores
+    # (BM25 sums, rank-fusion scores) aren't on the same 0-1 scale.
+    best = index.semantic.search(question, k=1)
+    if not best or best[0].score < settings.answer_min_similarity:
+        return Answer(question, NOT_FOUND, (), tuple(best), "not_found")
+    hits = engine.search.search(question, k=settings.answer_passages)
+
+    prompt = build_prompt(question, hits, index.titles, index.formats)
+    reply = llm.generate(prompt, max_tokens=ANSWER_MAX_TOKENS)
+    return check_answer(question, reply, hits, titles=index.titles)
+
+
+def _require_words(question: str) -> None:
+    if not tokenize(question):
+        raise QueryError(f"The question has no words to search for: {question!r}")
+
+
 def ask(question: str, settings: Settings) -> Answer:
     """Answer ``question`` from the library, with checked citations, or say it isn't there.
 
@@ -304,22 +343,11 @@ def ask(question: str, settings: Settings) -> Answer:
     ``DataValidationError`` for a missing or out-of-date index, and ``LLMError`` when the model
     can't be reached.
     """
-    if not tokenize(question):
-        raise QueryError(f"The question has no words to search for: {question!r}")
+    _require_words(question)  # before the slow work of loading an index
     if settings.backend == "langchain":
         answer: Answer = langchain_part("chain").ask_langchain(question, settings)
         return answer
-    index = load_index(settings)
-    # The "not found" threshold always uses the best semantic similarity: other methods' scores
-    # (BM25 sums, rank-fusion scores) aren't on the same 0-1 scale.
-    best = index.semantic.search(question, k=1)
-    if not best or best[0].score < settings.answer_min_similarity:
-        return Answer(question, NOT_FOUND, (), tuple(best), "not_found")
-    hits = retriever_for(index, settings.search_method).search(question, k=settings.answer_passages)
-
-    prompt = build_prompt(question, hits, index.titles, index.formats)
-    reply = make_llm(settings).generate(prompt, max_tokens=ANSWER_MAX_TOKENS)
-    return check_answer(question, reply, hits, titles=index.titles)
+    return ask_loaded(question, load_engine(settings), make_llm(settings))
 
 
 def best_passage_search(settings: Settings) -> Callable[[str], list[SearchHit]]:
