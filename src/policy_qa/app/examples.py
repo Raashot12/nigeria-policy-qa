@@ -40,6 +40,6 @@ def load_examples(path: Path, index: LoadedIndex) -> tuple[Example, ...]:
             examples.append(Example(row["label"], answer))
     except (OSError, ValueError, TypeError, KeyError):
         raise DataValidationError(
-            f"{path.name} is missing, damaged or older than the index: run scripts/build_examples.py"
+            f"{path.name} is missing, damaged or out of date: run scripts/build_examples.py"
         ) from None
     return tuple(examples)
