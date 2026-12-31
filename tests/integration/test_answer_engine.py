@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from policy_qa import pipeline
+from policy_qa.app.limits import CountedLLM, DailyLimit, VisitLimit
 from policy_qa.config import Settings
 from policy_qa.core.exceptions import QueryError
 from tests.fakes import FakeEmbedder, FakeLLM
@@ -68,3 +69,14 @@ def test_ask_loaded_no_words(settings: Settings, question: str) -> None:
     with pytest.raises(QueryError, match="no words"):
         pipeline.ask_loaded(question, pipeline.load_engine(settings), llm)
     assert llm.prompts == []
+
+
+def test_counted_only_when_claude_is_called(settings: Settings) -> None:
+    """A question that needs no call ("not found" by the threshold) costs the visitor nothing."""
+    day, visit = DailyLimit(15), VisitLimit(3)
+    counted = CountedLLM(FakeLLM("New equipment [1]."), day, visit)
+    strict = settings.model_copy(update={"answer_min_similarity": 0.99})
+    pipeline.ask_loaded("hospitals", pipeline.load_engine(strict), counted)
+    assert (day.left(), visit.left()) == (15, 3)
+    pipeline.ask_loaded("hospitals", pipeline.load_engine(settings), counted)
+    assert (day.left(), visit.left()) == (14, 2)

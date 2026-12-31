@@ -109,7 +109,7 @@ markers = [
 
 [tool.coverage.run]
 source = ["policy_qa"]
-omit = ["*/app/*", "*/integrations/*"]
+omit = ["*/app/streamlit_app.py", "*/integrations/*"]
 
 [tool.coverage.report]
 fail_under = 85
