@@ -17,7 +17,9 @@ htmlcov/
 .superpowers/
 
 # Secrets: copy .env.example to .env and never commit it
+# (.streamlit/secrets.toml is the web app's version of the same thing)
 .env
+.streamlit/secrets.toml
 
 # Data: raw downloads and processed outputs stay local (sources are listed in data/README.md)
 data/raw/*
