@@ -1,6 +1,6 @@
 # Stage 4: the public web app (design)
 
-**Date:** 2026-12-30 · **Status:** Draft for approval · **Parent:** [architecture design](2026-12-01-architecture-design.md) §8 "Stage 4" · Builds on [answers](2026-12-29-stage-3-part-2-answers-design.md), [hybrid search](2026-12-30-hybrid-search-design.md), [ADR-002](../decisions/ADR-002-langchain-comparison.md)
+**Date:** 2026-12-30 · **Status:** Approved 2026-12-31 · **Parent:** [architecture design](2026-12-01-architecture-design.md) §8 "Stage 4" · Builds on [answers](2026-12-29-stage-3-part-2-answers-design.md), [hybrid search](2026-12-30-hybrid-search-design.md), [ADR-002](../decisions/ADR-002-langchain-comparison.md)
 
 ## 1. What it is for
 
@@ -44,12 +44,13 @@ Try: (Defence in 2026?) (2026 oil price?) (2025 budget deadline?) ...
 
 According to the 2026 Budget Speech, defence and security receives 5.41 trillion naira [1].
 Sources
-[1] 2026 Budget Speech, web page        "Defence and security: 5.41 trillion..."   Open document
+[1] 2026 Budget Speech, web page        "Defence and security: 5.41 trillion..."   Open the web page
 New questions left today: 12
 ```
 
 - **Ask:** about six example questions, a question box (at most 300 characters), the answer, and its cited
-  sources with an excerpt and a link. PDF links open at the cited page (`#page=N`).
+  sources with an excerpt and a link. The Budget Office's links download the PDF, so a link can't open at a
+  page: it reads "Download the PDF, then go to page N". Web pages open directly.
 - **When there's no answer:** "not found" says what the library covers. An answer that fails our checks is
   never shown; the three closest passages are, as `policy-qa ask` does.
 - **Explore the numbers:** the Stage 2 charts: top ministries by year, and one ministry over time, each
@@ -62,8 +63,8 @@ New questions left today: 12
 1. **The hard stop is at Anthropic.** The app gets its own Console workspace and key, with a US$20 monthly
    limit. Every other limit below is a courtesy that spreads the money out.
 2. **In the app:** 15 new questions a day for everyone, and 3 per visit. At about 4 US cents each, that is
-   about US$18 a month. A question is counted before Claude is called, and given back if no call was made
-   (for example, "not found" by the threshold).
+   about US$18 a month. A question is counted at the moment Claude is called, so one that needs no call (for
+   example, "not found" by the threshold) is never counted.
 3. **Free answers:** examples use saved answers. A question already asked since the app started is answered
    from memory.
 4. **The key** is entered by the owner in Streamlit's Secrets box. It never goes in the repo, a page, a log or
@@ -79,7 +80,7 @@ starts a new visit. Neither can go past the US$20 stop.
 
 | Part | Job |
 |---|---|
-| `app/streamlit_app.py` | The page only. All logic is in the parts below |
+| `src/policy_qa/app/streamlit_app.py` | The page only. All logic is in the parts below |
 | `app/limits.py` | `DailyLimit`: a thread-safe count for a day in Lagos time |
 | `app/examples.py`, `data/app/examples.json` | Example questions with saved answers, checked against the index |
 | `pipeline.py` | `ask` gains a version that uses an index already in memory, so the model loads once, not at every question |
@@ -96,7 +97,7 @@ starts a new visit. Neither can go past the US$20 stop.
 ## 8. Testing
 
 - Unit tests for the limits (last question of the day, midnight in Lagos, two visitors at once, a question
-  given back) and the examples.
+  that needed no call) and the examples.
 - Page tests with Streamlit's `AppTest` and a fake model: example, new answer, not found, unverified, limit
   reached, monthly limit reached, no key, no words, over-long question. No test calls Claude.
 - Security test: the key and error details never appear on the page.
@@ -112,7 +113,13 @@ starts a new visit. Neither can go past the US$20 stop.
 5. Security checks, then deployment. The owner creates the workspace, limit and key.
 6. README with the public link, the learning note if asked for, a fresh review, and the tag `stage-4`.
 
-## 10. For the owner to decide during the build
+## 10. What the trial showed (2026-12-31)
 
-The page's wording and name, which examples to show, and each real paid question. **Claude's calls, to correct
-if wrong:** 15 a day and 3 a visit, no PDF uploads, no stored questions, and committing the index.
+The trial ran on Community Cloud: about 0.03 seconds a search, the model loaded in 22 seconds, and memory was
+908 MB, then 934 MB after three searches. That is above the lowest published limit (about 690 MB) and below the
+highest (2.7 GB). The host is kept; memory is measured again over many searches before launch.
+
+## 11. For the owner to decide during the build
+
+The page's wording and name, which examples to show, and each real paid question. Approved with this design: 15 a day
+and 3 a visit, no PDF uploads, no stored questions, and committing the index to `main`.
