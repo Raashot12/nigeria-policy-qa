@@ -66,7 +66,7 @@ class Settings(BaseSettings):
 
     @property
     def index_dir(self) -> Path:
-        """Where ``policy-qa index`` saves the search index (not committed)."""
+        """Where ``policy-qa index`` saves the search index (committed, for the web app)."""
         return self.data_dir / "index"
 
     @property

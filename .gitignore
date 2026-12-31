@@ -22,6 +22,11 @@ htmlcov/
 # Data: raw downloads and processed outputs stay local (sources are listed in data/README.md)
 data/raw/*
 data/processed/*
-data/index/
+data/index/*
 !data/raw/.gitkeep
 !data/processed/.gitkeep
+# The search index is committed: the web app loads it and has no documents to rebuild it from.
+!data/index/chunks.jsonl
+!data/index/ids.json
+!data/index/manifest.json
+!data/index/vectors.npy

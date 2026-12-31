@@ -3,3 +3,5 @@
 * text=auto eol=lf
 # PDFs are binary: never touch their bytes (checksummed fixtures depend on it).
 *.pdf binary
+# The search index: vectors are raw numbers, and must stay byte-identical.
+*.npy binary

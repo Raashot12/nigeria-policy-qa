@@ -61,3 +61,10 @@ Never mix this series with the old (2009 = 100) one.
   the dataset's `total` is the sum of the parts.
 
 `data/eval/golden_qa.jsonl` (Stage 3) is hand-written and committed.
+
+## Search index
+
+`index/` holds the search index of the library in `corpus/sources.csv`: the passages (`chunks.jsonl`),
+their vectors (`vectors.npy`, `ids.json`) and what it was built from (`manifest.json`). It is committed,
+about 3 MB, because the web app loads it instead of the documents. After changing the library or a passage
+setting, run `uv run policy-qa index` and commit the result; a test fails until you do.
