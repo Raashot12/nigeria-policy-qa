@@ -1,0 +1,11 @@
+# Settings for the web app (src/policy_qa/app/streamlit_app.py). No secrets here: the key goes in
+# Streamlit's Secrets box, or in .streamlit/secrets.toml, which git ignores.
+
+[client]
+showErrorDetails = "none"  # visitors never see technical details
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+primaryColor = "#00693e"

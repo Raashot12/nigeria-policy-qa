@@ -32,6 +32,9 @@ langchain = [
     "langchain-text-splitters>=1.2.0",
     "rank-bm25>=0.2.2",
 ]
+app = [
+    "streamlit>=1.69.0",
+]
 
 [build-system]
 requires = ["uv_build>=0.12.21,<0.13.0"]
@@ -86,10 +89,11 @@ warn_unused_ignores = true
 module = "policy_qa.core.*"
 strict = true
 
-# sentence-transformers ships without type information; LangChain is optional, so it may be missing.
+# sentence-transformers ships without type information; LangChain and Streamlit are optional, so
+# they may be missing.
 [[tool.mypy.overrides]]
 module = [
-    "sentence_transformers", "sentence_transformers.*",
+    "sentence_transformers", "sentence_transformers.*", "streamlit", "streamlit.*",
     "langchain_core.*", "langchain_community.*", "langchain_classic.*",
     "langchain_anthropic.*", "langchain_huggingface.*", "langchain_text_splitters.*",
 ]

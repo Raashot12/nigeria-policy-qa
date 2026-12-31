@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 import psutil  # type: ignore[import-untyped]  # noqa: E402
-import streamlit as st  # type: ignore[import-not-found]  # noqa: E402
+import streamlit as st  # noqa: E402
 
 from policy_qa import pipeline  # noqa: E402
 from policy_qa.analysis.plots import top_n_bar  # noqa: E402
