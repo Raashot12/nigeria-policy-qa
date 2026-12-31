@@ -17,7 +17,7 @@ VISIT_QUESTIONS = 3
 LAGOS = timezone(timedelta(hours=1))  # Nigeria has no daylight saving time
 
 
-class LimitReached(PolicyQAError):
+class LimitReachedError(PolicyQAError):
     """No new questions are left: for this ``visit``, or for everyone until tomorrow (``day``)."""
 
     def __init__(self, scope: Literal["day", "visit"]) -> None:
@@ -95,10 +95,10 @@ class CountedLLM:
         self._visit = visit
 
     def generate(self, prompt: str, *, max_tokens: int) -> str:
-        """Count the question, then ask the model. Raises ``LimitReached`` without asking it."""
+        """Count the question, then ask the model. ``LimitReachedError`` means it wasn't asked."""
         if self._visit.left() <= 0:
-            raise LimitReached("visit")
+            raise LimitReachedError("visit")
         if not self._day.take():
-            raise LimitReached("day")
+            raise LimitReachedError("day")
         self._visit.take()
         return self._llm.generate(prompt, max_tokens=max_tokens)

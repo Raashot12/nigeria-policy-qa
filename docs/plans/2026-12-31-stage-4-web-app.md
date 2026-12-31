@@ -80,8 +80,8 @@
 - `DAILY_QUESTIONS = 15`, `VISIT_QUESTIONS = 3`;
 - `DailyLimit(limit: int, now: Callable[[], datetime] = <now in Africa/Lagos>)` with `take() -> bool` and `left() -> int`, guarded by a `threading.Lock`;
 - `VisitLimit(limit: int)` with the same two methods and no reset;
-- `LimitReached(PolicyQAError)` with `scope: Literal["day", "visit"]`;
-- `CountedLLM(llm: LLMClient, day: DailyLimit, visit: VisitLimit)`: `generate` takes one from the visit, then one from the day, then calls `llm`. When either is empty it raises `LimitReached` and doesn't call; a visit isn't charged when the day is empty.
+- `LimitReachedError(PolicyQAError)` with `scope: Literal["day", "visit"]`;
+- `CountedLLM(llm: LLMClient, day: DailyLimit, visit: VisitLimit)`: `generate` takes one from the visit, then one from the day, then calls `llm`. When either is empty it raises `LimitReachedError` and doesn't call; a visit isn't charged when the day is empty.
 
 - [ ] **Step 1: Write the failing tests:**
   - `test_last_question_of_the_day`: 15 `take()` are true, the 16th false, `left() == 0`;
@@ -130,7 +130,7 @@
 
 **Files:** Create `src/policy_qa/app/streamlit_app.py`, `.streamlit/config.toml`. Modify `pyproject.toml` and `uv.lock` (extra `app = ["streamlit>=1.69.0"]`), `.github/workflows/ci.yml` (`uv sync --locked --extra langchain --extra app`), `.gitignore` (`.streamlit/secrets.toml`). Test `tests/integration/test_app_page.py`.
 
-**Interfaces, Consumes:** `load_engine`, `ask_loaded`, `make_llm`, `UsageLimitError` (Task 2); `DailyLimit`, `VisitLimit`, `CountedLLM`, `LimitReached` (Task 3); `load_examples`, `to_markdown`, `source_line` (Task 4).
+**Interfaces, Consumes:** `load_engine`, `ask_loaded`, `make_llm`, `UsageLimitError` (Task 2); `DailyLimit`, `VisitLimit`, `CountedLLM`, `LimitReachedError` (Task 3); `load_examples`, `to_markdown`, `source_line` (Task 4).
 
 **How it behaves:**
 - `ROOT = Path(__file__).resolve().parents[3]`, with `ROOT/src` added to `sys.path` (the host runs the file without installing the package).

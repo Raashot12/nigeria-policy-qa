@@ -11,7 +11,7 @@ from policy_qa.app.limits import (
     VISIT_QUESTIONS,
     CountedLLM,
     DailyLimit,
-    LimitReached,
+    LimitReachedError,
     VisitLimit,
 )
 from policy_qa.core.interfaces import LLMClient
@@ -70,7 +70,7 @@ def test_visit_limit() -> None:
     counted = CountedLLM(llm, day, visit)
     for _ in range(3):
         counted.generate("prompt", max_tokens=10)
-    with pytest.raises(LimitReached) as caught:
+    with pytest.raises(LimitReachedError) as caught:
         counted.generate("prompt", max_tokens=10)
     assert caught.value.scope == "visit"
     assert len(llm.prompts) == 3
@@ -79,7 +79,7 @@ def test_visit_limit() -> None:
 
 def test_day_limit() -> None:
     llm, visit = FakeLLM("reply"), VisitLimit(3)
-    with pytest.raises(LimitReached) as caught:
+    with pytest.raises(LimitReachedError) as caught:
         CountedLLM(llm, DailyLimit(0), visit).generate("prompt", max_tokens=10)
     assert caught.value.scope == "day"
     assert llm.prompts == []
