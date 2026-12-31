@@ -12,6 +12,7 @@ import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 from policy_qa import pipeline
+from policy_qa.analysis import plots
 from policy_qa.app import limits
 from policy_qa.config import Settings
 from policy_qa.core.exceptions import LLMError, UsageLimitError
@@ -235,3 +236,96 @@ def test_page_that_cannot_load(use_llm: UseLLM, monkeypatch: pytest.MonkeyPatch)
     page = open_page()
     assert "The page couldn't load." in words(page)
     assert "secret detail" not in words(page)
+
+
+# --- Explore the numbers, and About ---------------------------------------------------------------
+
+
+def open_tab(name: str) -> AppTest:
+    page = AppTest.from_file(str(PAGE), default_timeout=60)
+    page.session_state["tab"] = name
+    page.run()
+    assert not page.exception
+    return page
+
+
+@pytest.fixture
+def drawn(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, object, bool]]:
+    """Every chart drawn, as (which chart, the year or ministry, adjusted for inflation?)."""
+    calls: list[tuple[str, object, bool]] = []
+    top, trend = plots.top_n_bar, plots.ministry_trend
+
+    def top_n_bar(df, year, n=10, *, real=False):  # type: ignore[no-untyped-def]
+        calls.append(("top", year, real))
+        return top(df, year, n, real=real)
+
+    def ministry_trend(df, ministry, *, real=False):  # type: ignore[no-untyped-def]
+        calls.append(("trend", ministry, real))
+        return trend(df, ministry, real=real)
+
+    monkeypatch.setattr(plots, "top_n_bar", top_n_bar)
+    monkeypatch.setattr(plots, "ministry_trend", ministry_trend)
+    return calls
+
+
+def test_explore_draws_both_charts(use_llm: UseLLM, drawn: list[tuple[str, object, bool]]) -> None:
+    use_llm()
+    page = open_tab("Explore the numbers")
+    assert [(chart, real) for chart, _, real in drawn] == [("top", False), ("trend", False)]
+    assert drawn[0][1] == 2026  # the newest year first
+    assert "15 sector ministries, not the whole budget" in words(page)
+    assert len(page.table) == 2  # the same figures as text, for screen readers
+
+
+def test_inflation_switch_changes_both_charts(
+    use_llm: UseLLM, drawn: list[tuple[str, object, bool]]
+) -> None:
+    use_llm()
+    page = open_tab("Explore the numbers")
+    drawn.clear()
+    page.toggle[0].set_value(True).run()
+    assert [(chart, real) for chart, _, real in drawn] == [("top", True), ("trend", True)]
+    assert "prices from January to November" in words(page)
+    assert "2024 prices" in page.table[0].value.columns[-1]
+
+
+def test_every_year_and_ministry_draws_without_an_error(use_llm: UseLLM) -> None:
+    use_llm()
+    page = open_tab("Explore the numbers")
+    years, ministries = page.selectbox
+    assert list(years.options) == ["2026", "2025", "2024"]
+    assert len(ministries.options) == 15
+    for index in range(15):
+        page.selectbox[0].select_index(index % 3)
+        page.selectbox[1].select_index(index)
+        page.run()
+        assert not page.exception
+        assert "couldn't load" not in words(page)
+
+
+def test_charts_work_when_answers_cannot_load(
+    use_llm: UseLLM, monkeypatch: pytest.MonkeyPatch, drawn: list[tuple[str, object, bool]]
+) -> None:
+    use_llm()
+
+    def broken(settings: object) -> None:
+        raise RuntimeError("no index")
+
+    monkeypatch.setattr(pipeline, "load_engine", broken)
+    page = open_tab("Explore the numbers")
+    assert len(drawn) == 2
+    assert "couldn't load" not in words(page)
+
+
+def test_about_shows_scores_and_limits(use_llm: UseLLM) -> None:
+    use_llm()
+    shown = " ".join(words(open_tab("About")).split())
+    for phrase in (
+        "not an official government service",
+        "30 of 33",
+        "all 8",
+        "expect mistakes",
+        "Anthropic",
+        "https://github.com/Raashot12/nigeria-policy-qa",
+    ):
+        assert phrase in shown

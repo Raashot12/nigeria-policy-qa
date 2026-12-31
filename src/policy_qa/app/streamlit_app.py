@@ -16,9 +16,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "src"))  # the host runs this file without installing the package
 
+import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 
 from policy_qa import pipeline  # noqa: E402
+from policy_qa.analysis import plots  # noqa: E402
+from policy_qa.analysis.budget import to_real_terms, top_n  # noqa: E402
 from policy_qa.app import limits  # noqa: E402
 from policy_qa.app.examples import Example, load_examples  # noqa: E402
 from policy_qa.app.text import source_line, to_markdown  # noqa: E402
@@ -48,6 +51,18 @@ PRIVACY = (
     "Please don't include personal details."
 )
 NO_WORDS = "Please type a question in words."
+ABOUT = """
+This is a personal learning project, not an official government service. It answers from six
+official documents about the 2024 to 2026 federal budgets. Every answer must cite its sources, and
+any figure that isn't in a cited source is rejected.
+
+In testing, it answered 30 of 33 questions correctly and refused all 8 that the documents can't
+answer. Those are small tests, and some of the questions helped shape the search, so expect
+mistakes and check the source.
+
+Questions are sent to Anthropic's Claude.
+[The code is on GitHub](https://github.com/Raashot12/nigeria-policy-qa).
+"""
 BROKEN = "The page couldn't load. Please try again later."
 
 
@@ -163,17 +178,79 @@ def ask_page(shared: Shared) -> None:
         show_result(st.session_state["result"], shared)
 
 
+@st.cache_data
+def load_numbers() -> pd.DataFrame:
+    """Each ministry's budget by year, with the inflation-adjusted columns added."""
+    return to_real_terms(*pipeline.load_budget_data(ROOT / "data"))
+
+
+def explore_page() -> None:
+    numbers = load_numbers()
+    st.markdown(
+        "These charts cover 15 sector ministries, not the whole budget. The figures come from the "
+        "Appropriation Acts, so they can differ from the totals in a speech."
+    )
+    real = st.toggle("Adjust for inflation (show 2024 prices)")
+    if real:
+        st.caption("The 2026 adjustment uses prices from January to November.")
+    column = "total_real" if real else "total"
+    amount = "Billion naira, 2024 prices" if real else "Billion naira"
+
+    st.subheader("Largest ministry budgets", anchor=False)
+    year = st.selectbox("Year", sorted(numbers["year"].unique(), reverse=True))
+    top = top_n(numbers, year, column=column)
+    st.pyplot(
+        plots.top_n_bar(numbers, year, real=real),
+        clear_figure=True,
+        alt=f"Bar chart of the 10 largest ministry budgets in {year}. Figures below.",
+    )
+    show_figures(top["ministry"], top[column], "Ministry", amount)
+
+    st.subheader("One ministry over time", anchor=False)
+    ministry = st.selectbox("Ministry", sorted(numbers["ministry"].unique()))
+    trend = numbers[numbers["ministry"] == ministry].sort_values("year")
+    st.pyplot(
+        plots.ministry_trend(numbers, ministry, real=real),
+        clear_figure=True,
+        alt=f"Bar chart of the {ministry} budget by year. The figures are listed below.",
+    )
+    show_figures(trend["year"].astype(str), trend[column], "Year", amount)
+
+
+def show_figures(names: pd.Series, amounts: pd.Series, name: str, amount: str) -> None:
+    """The chart's figures as text, for screen readers and for copying."""
+    billions = (amounts / plots.BILLION).map("{:,.1f}".format)
+    with st.expander("See the figures"):
+        st.table(pd.DataFrame({name: names, amount: billions}), hide_index=True)
+
+
+def about_page() -> None:
+    st.markdown(ABOUT)
+
+
 def main() -> None:
     st.set_page_config(page_title=NAME)
     # On a phone, Streamlit's "Press Enter to submit" hint covers the question being typed.
     st.html("<style>[data-testid='InputInstructions'] {display: none}</style>")
     st.title(NAME, anchor=False)
     st.markdown("Answers from official documents, 2024 to 2026, with sources you can check.")
-    try:
-        ask_page(load_shared())
-    except Exception as error:
-        logger.error("The page failed: %s", type(error).__name__)
-        st.warning(BROKEN)
+
+    pages = {
+        "Ask": lambda: ask_page(load_shared()),
+        "Explore the numbers": explore_page,
+        "About": about_page,
+    }
+    # Only the open tab is drawn, and each fails on its own: the charts work without the search.
+    for tab, draw in zip(
+        st.tabs(list(pages), on_change="rerun", key="tab"), pages.values(), strict=True
+    ):
+        if tab.open:
+            with tab:
+                try:
+                    draw()
+                except Exception as error:
+                    logger.error("The page failed: %s", type(error).__name__)
+                    st.warning(BROKEN)
 
 
 main()
