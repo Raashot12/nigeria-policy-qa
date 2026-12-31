@@ -1,0 +1,98 @@
+[
+  {
+    "label": "Defence in 2026",
+    "question_id": "q09",
+    "question": "How much is allocated to defence and security in 2026?",
+    "text": "The 2026 Budget allocates 5.41 trillion naira to defence and security [7]. This funding supports modernisation of the Armed Forces, intelligence-driven policing and joint operations, border security and technology-enabled surveillance, and community-based peacebuilding and conflict prevention [4].",
+    "citations": [
+      {
+        "number": 7,
+        "chunk_id": "budget_speech_2026:p1:c21"
+      },
+      {
+        "number": 4,
+        "chunk_id": "budget_speech_2026:p1:c22"
+      }
+    ]
+  },
+  {
+    "label": "2026 oil price",
+    "question_id": "q12",
+    "question": "What crude oil price is the 2026 budget based on?",
+    "text": "The 2026 Budget Speech says the projections are based on \"a conservative crude oil benchmark of US64.85 dollars per barrel\" for the 2026 fiscal year [10]. The same projections assume crude oil production of 1.84 million barrels per day and an average exchange rate of 1,400 naira to the US Dollar [10].\n\nThe earlier 2026-2028 MTEF and FSP had proposed a slightly different benchmark of US$64.90 per barrel for 2026 [4]. It described this as about 14% lower than the US$75.00 per barrel in 2025 [4].",
+    "citations": [
+      {
+        "number": 10,
+        "chunk_id": "budget_speech_2026:p1:c20"
+      },
+      {
+        "number": 4,
+        "chunk_id": "mtef_fsp_2026_2028:p32:c0"
+      }
+    ]
+  },
+  {
+    "label": "2026 deficit",
+    "question_id": "q11",
+    "question": "How large is the 2026 budget deficit as a share of GDP?",
+    "text": "The sources give two different figures for the 2026 deficit:\n\n- The 2026-2028 MTEF and FSP projects the 2026 fiscal deficit at ₦20.12 trillion, or 3.61% of estimated GDP [1].\n- The 2026 Budget Speech puts the budget deficit at 23.85 trillion naira, or 4.28% of GDP [4].\n\nThe Budget Speech says the 2026–2028 MTEF and FSP \"sets the parameters for this Budget\" [4]. The sources do not explain why the two figures differ.",
+    "citations": [
+      {
+        "number": 1,
+        "chunk_id": "mtef_fsp_2026_2028:p42:c1"
+      },
+      {
+        "number": 4,
+        "chunk_id": "budget_speech_2026:p1:c19"
+      }
+    ]
+  },
+  {
+    "label": "2026 inflation",
+    "question_id": "q18",
+    "question": "What headline inflation rate is projected for 2026?",
+    "text": "The 2026-2028 MTEF and FSP projects that headline inflation will average 16.5% in 2026, then fall to 13.0% in 2027 and 9.0% in 2028 [1][2]. In that document's inflation table, 2026 has a baseline inflation forecast of 18.37% and an inflation target of 16.50% ± 2.00 [12].\n\nThe earlier 2025-2027 Medium Term Expenditure Framework and Fiscal Strategy Paper projected inflation of 14.21% for 2026 [18].",
+    "citations": [
+      {
+        "number": 1,
+        "chunk_id": "mtef_fsp_2026_2028:p38:c5"
+      },
+      {
+        "number": 2,
+        "chunk_id": "mtef_fsp_2026_2028:p31:c4"
+      },
+      {
+        "number": 12,
+        "chunk_id": "mtef_fsp_2026_2028:p60:c2"
+      },
+      {
+        "number": 18,
+        "chunk_id": "mtef_fsp_2025_2027:p37:c6"
+      }
+    ]
+  },
+  {
+    "label": "Goals of the 2026 budget",
+    "question_id": "q08",
+    "question": "What are the four objectives guiding the 2026 budget?",
+    "text": "According to the 2026 Budget Speech, the 2026 Budget is guided by four objectives [1]:\n\n1) Consolidate macroeconomic stability [1].\n2) Improve the business and investment environment [1].\n3) Promote job‑rich growth and reduce poverty [1].\n4) Strengthen human capital development while protecting the vulnerable [1].\n\nIn short, the government says it will \"spend with purpose, manage debt with discipline, and pursue broad-based, sustainable growth\" [1].",
+    "citations": [
+      {
+        "number": 1,
+        "chunk_id": "budget_speech_2026:p1:c17"
+      }
+    ]
+  },
+  {
+    "label": "2025 budget deadline",
+    "question_id": "q27",
+    "question": "By what date must ministries submit their 2025 budgets online?",
+    "text": "Under the FGN 2025 Budget Call Circular, ministries, departments and agencies (MDAs) must submit their 2025 budgets online using the GIFMIS Budget Preparation Subsystem (BPS) not later than Wednesday 27th November, 2024 [10]. Government-owned Enterprises (GOEs) face the same deadline, but they submit through the Budget Information Management & Monitoring System (BIMMS) [10].",
+    "citations": [
+      {
+        "number": 10,
+        "chunk_id": "budget_call_circular_2025:p27:c1"
+      }
+    ]
+  }
+]
