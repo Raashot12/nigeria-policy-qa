@@ -32,3 +32,7 @@ class ModelLoadError(PolicyQAError):
 
 class LLMError(PolicyQAError):
     """The language model couldn't answer: not signed in, offline, rate limited, refused, etc."""
+
+
+class UsageLimitError(LLMError):
+    """The account's own spending limit (or its credit) is used up, so no call can succeed."""

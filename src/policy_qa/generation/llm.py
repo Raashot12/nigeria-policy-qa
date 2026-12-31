@@ -9,7 +9,7 @@ from typing import Any
 
 import anthropic
 
-from policy_qa.core.exceptions import LLMError
+from policy_qa.core.exceptions import LLMError, UsageLimitError
 
 # Models that support server-side refusal fallbacks: if the model declines, the API retries the
 # same request on a suitable model inside the same call. Other models (Haiku) are called without.
@@ -23,6 +23,8 @@ FALLBACK_MODELS = {
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 SIGN_IN = "run `ant auth login` or set ANTHROPIC_API_KEY"
 ANSWER_MAX_TOKENS = 4000  # room for the model's thinking as well as its short answer
+# How Anthropic words a 400 error when a spending limit set in the Console, or the credit, runs out.
+SPENT_MESSAGES = ("reached your specified", "credit balance is too low")
 FINISHED = {"end_turn", "stop_sequence"}  # the only stop reasons that mean a complete reply
 
 
@@ -76,6 +78,10 @@ def translate_api_error(error: Exception, model: str) -> LLMError:
         return LLMError(f"unknown model {model!r}: check POLICY_QA_LLM_MODEL")
     if isinstance(error, anthropic.RateLimitError):
         return LLMError("rate limited by the Claude API: try again in a minute")
+    if isinstance(error, anthropic.BadRequestError):
+        message = str(error).lower()
+        if any(words in message for words in SPENT_MESSAGES):
+            return UsageLimitError("the monthly limit for the Claude API has been reached")
     if isinstance(error, anthropic.APIConnectionError):
         return LLMError("could not reach the Claude API: check the internet connection")
     return LLMError(f"Claude API error: {type(error).__name__}")
