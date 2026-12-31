@@ -1,0 +1,15 @@
+{
+  "index_format": 1,
+  "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+  "chunk_max_words": 80,
+  "chunk_overlap_sentences": 1,
+  "passage_headers": false,
+  "documents": {
+    "budget_speech_2024": "17e8a1500564032c0638f16fb5a0e807bae65aca1a32097ead89dab1f614bf17",
+    "budget_signing_remarks_2025": "91fc1a1c73e885f0b7bb345df1f894ecc93d9cd19ad4f8e5c15268ac48358268",
+    "budget_speech_2026": "1fe8c4dd1e491fe9cda8d902cf5383181683c99eb13fda993d8b75dc6e20022e",
+    "mtef_fsp_2025_2027": "8137dd972953d5ce7b2042a30798644a2f5e58bce7e5f3dffd5cf509400b55e5",
+    "mtef_fsp_2026_2028": "ddc950c16b6aaace0ec988b611d9b17addd93a9b43635a036047c1819840ed29",
+    "budget_call_circular_2025": "8ae460fb7e53335050b74e0801e5fae3aac20e4673a7062e6f4b04a03ab3d55f"
+  }
+}
