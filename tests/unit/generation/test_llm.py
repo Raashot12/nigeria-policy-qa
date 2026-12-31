@@ -191,6 +191,7 @@ def bad_request(message: str) -> anthropic.BadRequestError:
         "You have reached your specified workspace API usage limits. You will regain access on "
         "2027-02-01 at 00:00 UTC.",
         "You have reached your specified API usage limits.",
+        "You have reached your specified monthly usage limits.",
         "Your credit balance is too low to access the Anthropic API.",
     ],
 )

@@ -24,7 +24,7 @@ FALLBACK_BETA = "server-side-fallback-2026-07-01"
 SIGN_IN = "run `ant auth login` or set ANTHROPIC_API_KEY"
 ANSWER_MAX_TOKENS = 4000  # room for the model's thinking as well as its short answer
 # How Anthropic words a 400 error when a spending limit set in the Console, or the credit, runs out.
-SPENT_MESSAGES = ("api usage limits", "credit balance is too low")
+SPENT_MESSAGES = ("reached your specified", "credit balance is too low")
 FINISHED = {"end_turn", "stop_sequence"}  # the only stop reasons that mean a complete reply
 
 
