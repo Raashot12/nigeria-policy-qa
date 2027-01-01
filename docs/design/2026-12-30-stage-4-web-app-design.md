@@ -54,7 +54,10 @@ New questions left today: 12
 - **When there's no answer:** "not found" says what the library covers. An answer that fails our checks is
   never shown; the three closest passages are, as `policy-qa ask` does.
 - **Explore the numbers:** the Stage 2 charts: top ministries by year, and one ministry over time, each
-  with an inflation switch.
+  with an inflation switch. The charts are live (Altair, not matplotlib pictures): they show each figure on
+  hover or tap. Each has its figures in a table below it, always open. (Owner's request, 2027-01-01.)
+- **Light and dark:** the page follows the visitor's device, and a "Light / dark" button changes it. The
+  browser remembers the choice. (Owner's request, 2027-01-01.)
 - **About:** what it covers, how it checks answers, the measured scores with their limits, that it isn't an
   official government service, that questions are sent to Anthropic's API, and a link to the code.
 

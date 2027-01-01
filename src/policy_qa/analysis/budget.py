@@ -8,6 +8,8 @@ import pandas as pd
 
 from policy_qa.core.exceptions import DataValidationError, QueryError
 
+BILLION = 1_000_000_000
+
 
 def top_n(df: pd.DataFrame, year: int, n: int = 10, *, column: str = "total") -> pd.DataFrame:
     """Return the ``n`` ministries with the largest ``column`` in ``year``, largest first.

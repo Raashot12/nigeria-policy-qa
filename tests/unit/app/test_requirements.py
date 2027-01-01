@@ -26,7 +26,7 @@ def test_requirements_match_uv_lock() -> None:
 def test_requirements_cover_the_project() -> None:
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     needed = {re.split(r"[ ;<>=]", item)[0] for item in project["dependencies"]}
-    needed |= {"streamlit"}
+    needed |= {re.split(r"[<>=]", item)[0] for item in project["optional-dependencies"]["app"]}
     needed -= {"typer"}  # only the command line uses it
     assert {re.split(r"==| @ ", line)[0] for line in lines()} == needed
 
