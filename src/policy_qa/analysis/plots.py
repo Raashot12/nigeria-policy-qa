@@ -8,10 +8,8 @@ naira, and every amount axis starts at zero, so bar lengths can be compared hone
 import pandas as pd
 from matplotlib.figure import Figure
 
-from policy_qa.analysis.budget import top_n
+from policy_qa.analysis.budget import BILLION, top_n
 from policy_qa.core.exceptions import DataValidationError, QueryError
-
-BILLION = 1_000_000_000
 
 
 def top_n_bar(df: pd.DataFrame, year: int, n: int = 10, *, real: bool = False) -> Figure:

@@ -33,6 +33,7 @@ langchain = [
     "rank-bm25>=0.2.2",
 ]
 app = [
+    "altair>=6.4.0",
     "streamlit>=1.69.0",
 ]
 

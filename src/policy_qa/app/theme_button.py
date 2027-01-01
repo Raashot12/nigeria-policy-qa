@@ -1,0 +1,69 @@
+"""The "Light / dark" button.
+
+Streamlit already has a light and dark setting, which it remembers for each visitor, but it hides
+it in the corner menu and gives Python no way to change it. This button presses that setting, so
+the page changes at once and keeps the answer on screen. If a later Streamlit moves the setting,
+the button saves the choice itself and reloads the page.
+"""
+
+from streamlit.components.v2 import component
+
+HTML = """
+<button type="button" title="Switch between light and dark">
+  <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+    <circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/>
+    <path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/>
+  </svg>
+  Light / dark
+</button>
+"""
+
+CSS = """
+button {
+  display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.5rem;
+  padding: 0.25rem 0.75rem; white-space: nowrap; cursor: pointer;
+  font: inherit; color: var(--st-text-color); background: var(--st-background-color);
+  border: 1px solid var(--st-border-color); border-radius: var(--st-button-radius);
+}
+button:hover { border-color: var(--st-primary-color); }
+button:focus-visible { outline: 2px solid var(--st-primary-color); outline-offset: 2px; }
+"""
+
+JS = """
+const find = (id) => document.querySelector(`[data-testid="${id}"]`);
+
+async function waitFor(id) {
+  for (let i = 0; i < 20 && !find(id); i++) await new Promise((r) => setTimeout(r, 25));
+  return find(id);
+}
+
+function isDark(element) {
+  const probe = document.createElement("span");
+  probe.style.color = getComputedStyle(element).getPropertyValue("--st-background-color");
+  document.body.append(probe);
+  const [r, g, b] = getComputedStyle(probe).color.match(/[\\d.]+/g).map(Number);
+  probe.remove();
+  return r + g + b < 384;
+}
+
+export default function ({ parentElement }) {
+  const button = parentElement.querySelector("button");
+  button.onclick = async () => {
+    const next = isDark(button) ? "Light" : "Dark";
+    const item = `stMainMenuItem-theme-${next}`;
+    const menu = find("stMainMenu")?.querySelector("button") ?? find("stMainMenuButton");
+    if (!find(item)) menu?.click();
+    const choice = await waitFor(item);
+    if (choice) {
+      choice.click();
+      if (find(item)) menu?.click();
+      button.focus();
+    } else {
+      localStorage.setItem(`stActiveTheme-${location.pathname}-v2`, JSON.stringify(next));
+      location.reload();
+    }
+  };
+}
+"""
+
+theme_button = component("light_dark", html=HTML, css=CSS, js=JS)

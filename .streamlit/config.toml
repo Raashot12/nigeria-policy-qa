@@ -3,9 +3,20 @@
 
 [client]
 showErrorDetails = "none"  # visitors never see technical details
+toolbarMode = "viewer"  # the menu shows visitors the light and dark choice, not developer tools
 
 [browser]
 gatherUsageStats = false
 
-[theme]
+[theme.light]
 primaryColor = "#00693e"
+chartCategoricalColors = ["#00693e"]
+
+# Used when the visitor chooses dark, or when their device is set to dark.
+[theme.dark]
+primaryColor = "#1f9d61"
+linkColor = "#4cc38a"
+backgroundColor = "#191919"
+secondaryBackgroundColor = "#262626"
+textColor = "#efefef"
+chartCategoricalColors = ["#1f9d61"]

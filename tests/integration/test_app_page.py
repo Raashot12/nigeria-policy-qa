@@ -1,5 +1,6 @@
 """The web page, run in memory by Streamlit's own AppTest: no browser, no network, no Claude."""
 
+import tomllib
 from collections.abc import Callable, Iterator
 from dataclasses import replace
 from pathlib import Path
@@ -12,7 +13,6 @@ import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 from policy_qa import pipeline
-from policy_qa.analysis import plots
 from policy_qa.app import limits
 from policy_qa.config import Settings
 from policy_qa.core.exceptions import LLMError, UsageLimitError
@@ -249,44 +249,32 @@ def open_tab(name: str) -> AppTest:
     return page
 
 
-@pytest.fixture
-def drawn(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, object, bool]]:
-    """Every chart drawn, as (which chart, the year or ministry, adjusted for inflation?)."""
-    calls: list[tuple[str, object, bool]] = []
-    top, trend = plots.top_n_bar, plots.ministry_trend
-
-    def top_n_bar(df, year, n=10, *, real=False):  # type: ignore[no-untyped-def]
-        calls.append(("top", year, real))
-        return top(df, year, n, real=real)
-
-    def ministry_trend(df, ministry, *, real=False):  # type: ignore[no-untyped-def]
-        calls.append(("trend", ministry, real))
-        return trend(df, ministry, real=real)
-
-    monkeypatch.setattr(plots, "top_n_bar", top_n_bar)
-    monkeypatch.setattr(plots, "ministry_trend", ministry_trend)
-    return calls
+def chart_specs(page: AppTest) -> list[str]:
+    """What the browser is told to draw, for each live chart on the page."""
+    return [chart.proto.spec for chart in page.get("vega_lite_chart")]
 
 
-def test_explore_draws_both_charts(use_llm: UseLLM, drawn: list[tuple[str, object, bool]]) -> None:
+def test_explore_draws_live_charts_and_open_tables(use_llm: UseLLM) -> None:
     use_llm()
     page = open_tab("Explore the numbers")
-    assert [(chart, real) for chart, _, real in drawn] == [("top", False), ("trend", False)]
-    assert drawn[0][1] == 2026  # the newest year first
+    assert len(chart_specs(page)) == 2
+    assert not page.get("imgs")  # no pictures of charts
+    assert page.selectbox[0].value == 2026  # the newest year first
     assert "15 sector ministries, not the whole budget" in words(page)
-    assert len(page.table) == 2  # the same figures as text, for screen readers
+    assert [len(table.value) for table in page.table] == [10, 3]
+    assert not page.expander  # the tables aren't hidden
 
 
-def test_inflation_switch_changes_both_charts(
-    use_llm: UseLLM, drawn: list[tuple[str, object, bool]]
-) -> None:
+def test_inflation_switch_changes_both_charts(use_llm: UseLLM) -> None:
     use_llm()
     page = open_tab("Explore the numbers")
-    drawn.clear()
+    assert not any("2024 prices" in spec for spec in chart_specs(page))
+    before = [table.value.iloc[0, -1] for table in page.table]
     page.toggle[0].set_value(True).run()
-    assert [(chart, real) for chart, _, real in drawn] == [("top", True), ("trend", True)]
+    assert ["2024 prices" in spec for spec in chart_specs(page)] == [True, True]
     assert "prices from January to November" in words(page)
-    assert "2024 prices" in page.table[0].value.columns[-1]
+    assert all("2024 prices" in table.value.columns[-1] for table in page.table)
+    assert page.table[0].value.iloc[0, -1] != before[0]
 
 
 def test_every_year_and_ministry_draws_without_an_error(use_llm: UseLLM) -> None:
@@ -304,7 +292,7 @@ def test_every_year_and_ministry_draws_without_an_error(use_llm: UseLLM) -> None
 
 
 def test_charts_work_when_answers_cannot_load(
-    use_llm: UseLLM, monkeypatch: pytest.MonkeyPatch, drawn: list[tuple[str, object, bool]]
+    use_llm: UseLLM, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     use_llm()
 
@@ -313,7 +301,7 @@ def test_charts_work_when_answers_cannot_load(
 
     monkeypatch.setattr(pipeline, "load_engine", broken)
     page = open_tab("Explore the numbers")
-    assert len(drawn) == 2
+    assert len(chart_specs(page)) == 2
     assert "couldn't load" not in words(page)
 
 
@@ -329,3 +317,16 @@ def test_about_shows_scores_and_limits(use_llm: UseLLM) -> None:
         "https://github.com/Raashot12/nigeria-policy-qa",
     ):
         assert phrase in shown
+
+
+def test_light_and_dark_button_is_on_every_tab(use_llm: UseLLM) -> None:
+    use_llm()
+    for tab in ("Ask", "Explore the numbers", "About"):
+        buttons = [item.proto.component_name for item in open_tab(tab).get("bidi_component")]
+        assert len(buttons) == 1 and buttons[0].endswith("light_dark"), tab
+
+
+def test_both_themes_are_defined() -> None:
+    """Streamlit offers visitors light and dark only when the settings define both."""
+    config = tomllib.loads((PAGE.parents[3] / ".streamlit" / "config.toml").read_text("utf-8"))
+    assert set(config["theme"]) == {"light", "dark"}

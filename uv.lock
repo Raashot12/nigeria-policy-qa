@@ -3390,6 +3390,7 @@ dependencies = [
 
 [package.optional-dependencies]
 app = [
+    { name = "altair" },
     { name = "streamlit" },
 ]
 langchain = [
@@ -3419,6 +3420,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "altair", marker = "extra == 'app'", specifier = ">=6.4.0" },
     { name = "anthropic", specifier = ">=2.25.0" },
     { name = "langchain-anthropic", marker = "extra == 'langchain'", specifier = ">=1.9.3" },
     { name = "langchain-classic", marker = "extra == 'langchain'", specifier = ">=1.1.0" },

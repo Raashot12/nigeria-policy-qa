@@ -20,11 +20,11 @@ import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 
 from policy_qa import pipeline  # noqa: E402
-from policy_qa.analysis import plots  # noqa: E402
-from policy_qa.analysis.budget import to_real_terms, top_n  # noqa: E402
-from policy_qa.app import limits  # noqa: E402
+from policy_qa.analysis.budget import BILLION, to_real_terms, top_n  # noqa: E402
+from policy_qa.app import charts, limits  # noqa: E402
 from policy_qa.app.examples import Example, load_examples  # noqa: E402
 from policy_qa.app.text import source_line, to_markdown  # noqa: E402
+from policy_qa.app.theme_button import theme_button  # noqa: E402
 from policy_qa.config import Settings  # noqa: E402
 from policy_qa.core.exceptions import LLMError, QueryError, UsageLimitError  # noqa: E402
 from policy_qa.core.models import Answer, Citation  # noqa: E402
@@ -63,6 +63,12 @@ mistakes and check the source.
 Questions are sent to Anthropic's Claude.
 [The code is on GitHub](https://github.com/Raashot12/nigeria-policy-qa).
 """
+STYLE = """<style>
+/* On a phone, Streamlit's "Press Enter to submit" hint covers the question being typed. */
+[data-testid='InputInstructions'] {display: none}
+/* The dark theme's green is too light behind white letters, so Ask keeps the darker green. */
+[data-testid='stBaseButton-primaryFormSubmit'] {background: #00693e; border-color: #00693e}
+</style>"""
 BROKEN = "The page couldn't load. Please try again later."
 
 
@@ -199,9 +205,8 @@ def explore_page() -> None:
     st.subheader("Largest ministry budgets", anchor=False)
     year = st.selectbox("Year", sorted(numbers["year"].unique(), reverse=True))
     top = top_n(numbers, year, column=column)
-    st.pyplot(
-        plots.top_n_bar(numbers, year, real=real),
-        clear_figure=True,
+    st.altair_chart(
+        charts.top_ministries(top, column, amount),
         alt=f"Bar chart of the 10 largest ministry budgets in {year}. Figures below.",
     )
     show_figures(top["ministry"], top[column], "Ministry", amount)
@@ -209,19 +214,17 @@ def explore_page() -> None:
     st.subheader("One ministry over time", anchor=False)
     ministry = st.selectbox("Ministry", sorted(numbers["ministry"].unique()))
     trend = numbers[numbers["ministry"] == ministry].sort_values("year")
-    st.pyplot(
-        plots.ministry_trend(numbers, ministry, real=real),
-        clear_figure=True,
-        alt=f"Bar chart of the {ministry} budget by year. The figures are listed below.",
+    st.altair_chart(
+        charts.ministry_by_year(trend, column, amount),
+        alt=f"Bar chart of the {ministry} budget by year. Figures below.",
     )
     show_figures(trend["year"].astype(str), trend[column], "Year", amount)
 
 
 def show_figures(names: pd.Series, amounts: pd.Series, name: str, amount: str) -> None:
-    """The chart's figures as text, for screen readers and for copying."""
-    billions = (amounts / plots.BILLION).map("{:,.1f}".format)
-    with st.expander("See the figures"):
-        st.table(pd.DataFrame({name: names, amount: billions}), hide_index=True)
+    """The chart's figures as a table, also for screen readers and for copying."""
+    billions = (amounts / BILLION).map("{:,.1f}".format)
+    st.table(pd.DataFrame({name: names, amount: billions}), hide_index=True)
 
 
 def about_page() -> None:
@@ -230,8 +233,9 @@ def about_page() -> None:
 
 def main() -> None:
     st.set_page_config(page_title=NAME)
-    # On a phone, Streamlit's "Press Enter to submit" hint covers the question being typed.
-    st.html("<style>[data-testid='InputInstructions'] {display: none}</style>")
+    st.html(STYLE)
+    with st.container(horizontal=True, horizontal_alignment="right"):
+        theme_button(key="light_dark", width="content")
     st.title(NAME, anchor=False)
     st.markdown("Answers from official documents, 2024 to 2026, with sources you can check.")
 
