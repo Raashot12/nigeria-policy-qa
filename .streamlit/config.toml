@@ -8,6 +8,10 @@ toolbarMode = "viewer"  # the menu shows visitors the light and dark choice, not
 [browser]
 gatherUsageStats = false
 
+[theme]
+paddingTop = "0.5rem"
+paddingBottom = "1rem"
+
 [theme.light]
 primaryColor = "#00693e"
 chartCategoricalColors = ["#00693e"]

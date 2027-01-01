@@ -61,8 +61,7 @@ def open_page() -> AppTest:
 
 
 def ask(page: AppTest, question: str) -> AppTest:
-    page.text_input[0].set_value(question)
-    next(button for button in page.button if button.label == "Ask").click()
+    page.chat_input[0].set_value(question)
     page.run()
     assert not page.exception
     return page
@@ -118,6 +117,56 @@ def test_new_question_shows_answer_and_only_cited_sources(use_llm: UseLLM) -> No
     assert len(llm.prompts) == 1
 
 
+def test_a_chat_keeps_every_question_and_answer(use_llm: UseLLM) -> None:
+    llm = use_llm("First reply [1].")
+    page = ask(open_page(), QUESTION)
+    assert not page.title  # the welcome gives way to the chat
+    use_llm("Second reply [1].")
+    ask(page, "crude oil in 2025")
+    shown = words(page)
+    places = [shown.index(t) for t in (QUESTION, "First reply", "oil in 2025", "Second reply")]
+    assert places == sorted(places)
+    assert len(llm.prompts) == 1  # the first question wasn't asked again
+
+
+def test_the_page_moves_to_the_newest_question(use_llm: UseLLM) -> None:
+    """Otherwise a second answer arrives below the screen, and the visitor sees only the first."""
+
+    def target(page: AppTest) -> str:
+        return str(page.get("bidi_component")[0].proto)
+
+    use_llm()
+    page = open_page()
+    assert "question-" not in target(page)
+    chat = page.session_state["chat"]
+    assert f"question-{chat}-0" in target(ask(page, QUESTION))
+    assert f"question-{chat}-1" in target(ask(page, "crude oil in 2025"))
+
+
+def test_new_chat_and_back_to_an_earlier_one(use_llm: UseLLM) -> None:
+    llm = use_llm()
+    page = click(ask(open_page(), QUESTION), "New chat")
+    assert page.title[0].value == "Ask the Nigerian Federal Budget"
+    assert "The answer" not in words(page)
+    assert "2 for this visit" in words(page)  # a new chat doesn't give new questions
+    click(page, QUESTION)
+    assert "The answer" in words(page)
+    assert len(llm.prompts) == 1
+
+
+def test_a_long_question_is_shortened_in_the_sidebar(use_llm: UseLLM) -> None:
+    """Cut in the middle of a word or after a space, the bold marks would show as stars."""
+    use_llm()
+    page = click(open_page(), "2026 oil price")
+    assert page.button[3].label == "**What crude oil price is the 2026 budget…**"
+
+
+def test_each_visitor_sees_only_their_own_chats(use_llm: UseLLM) -> None:
+    use_llm()
+    ask(open_page(), QUESTION)
+    assert not any(button.label == QUESTION for button in open_page().button)
+
+
 def test_same_question_again_is_free(use_llm: UseLLM) -> None:
     llm = use_llm()
     page = ask(open_page(), QUESTION)
@@ -155,7 +204,7 @@ def test_unverified_hides_the_answer_and_shows_three_passages(use_llm: UseLLM) -
     assert len(page.text) == 3
 
 
-@pytest.mark.parametrize("question", ["???", "   ", ""])
+@pytest.mark.parametrize("question", ["???", "..."])
 def test_no_words(use_llm: UseLLM, question: str) -> None:
     llm = use_llm()
     page = ask(open_page(), question)
@@ -163,13 +212,18 @@ def test_no_words(use_llm: UseLLM, question: str) -> None:
     assert llm.prompts == []
 
 
+def test_a_blank_question_is_ignored(use_llm: UseLLM) -> None:
+    use_llm()
+    assert ask(open_page(), "   ").title
+
+
 def test_question_is_never_longer_than_300_characters(use_llm: UseLLM) -> None:
     llm = use_llm()
     page = open_page()
-    assert page.text_input[0].max_chars == 300
+    assert page.chat_input[0].proto.max_chars == 300
     ask(page, "budget " * 60)  # a visitor who gets round the browser's own check
-    assert len(page.subheader[0].value) <= 300
     assert "budget " * 43 not in llm.prompts[0]
+    assert "budget " * 43 not in words(page)
 
 
 def test_visit_limit_message(use_llm: UseLLM) -> None:
@@ -241,9 +295,9 @@ def test_page_that_cannot_load(use_llm: UseLLM, monkeypatch: pytest.MonkeyPatch)
 # --- Explore the numbers, and About ---------------------------------------------------------------
 
 
-def open_tab(name: str) -> AppTest:
+def open_view(name: str) -> AppTest:
     page = AppTest.from_file(str(PAGE), default_timeout=60)
-    page.session_state["tab"] = name
+    page.session_state["page"] = name
     page.run()
     assert not page.exception
     return page
@@ -256,7 +310,7 @@ def chart_specs(page: AppTest) -> list[str]:
 
 def test_explore_draws_live_charts_and_open_tables(use_llm: UseLLM) -> None:
     use_llm()
-    page = open_tab("Explore the numbers")
+    page = open_view("Explore the numbers")
     assert len(chart_specs(page)) == 2
     assert not page.get("imgs")  # no pictures of charts
     assert page.selectbox[0].value == 2026  # the newest year first
@@ -267,7 +321,7 @@ def test_explore_draws_live_charts_and_open_tables(use_llm: UseLLM) -> None:
 
 def test_inflation_switch_changes_both_charts(use_llm: UseLLM) -> None:
     use_llm()
-    page = open_tab("Explore the numbers")
+    page = open_view("Explore the numbers")
     assert not any("2024 prices" in spec for spec in chart_specs(page))
     before = [table.value.iloc[0, -1] for table in page.table]
     page.toggle[0].set_value(True).run()
@@ -279,7 +333,7 @@ def test_inflation_switch_changes_both_charts(use_llm: UseLLM) -> None:
 
 def test_every_year_and_ministry_draws_without_an_error(use_llm: UseLLM) -> None:
     use_llm()
-    page = open_tab("Explore the numbers")
+    page = open_view("Explore the numbers")
     years, ministries = page.selectbox
     assert list(years.options) == ["2026", "2025", "2024"]
     assert len(ministries.options) == 15
@@ -300,14 +354,14 @@ def test_charts_work_when_answers_cannot_load(
         raise RuntimeError("no index")
 
     monkeypatch.setattr(pipeline, "load_engine", broken)
-    page = open_tab("Explore the numbers")
+    page = open_view("Explore the numbers")
     assert len(chart_specs(page)) == 2
     assert "couldn't load" not in words(page)
 
 
 def test_about_shows_scores_and_limits(use_llm: UseLLM) -> None:
     use_llm()
-    shown = " ".join(words(open_tab("About")).split())
+    shown = " ".join(words(open_view("About")).split())
     for phrase in (
         "not an official government service",
         "30 of 33",
@@ -319,14 +373,29 @@ def test_about_shows_scores_and_limits(use_llm: UseLLM) -> None:
         assert phrase in shown
 
 
-def test_light_and_dark_button_is_on_every_tab(use_llm: UseLLM) -> None:
+def test_light_and_dark_button_is_on_every_page(use_llm: UseLLM) -> None:
     use_llm()
-    for tab in ("Ask", "Explore the numbers", "About"):
-        buttons = [item.proto.component_name for item in open_tab(tab).get("bidi_component")]
-        assert len(buttons) == 1 and buttons[0].endswith("light_dark"), tab
+    for view in ("Ask", "Explore the numbers", "About"):
+        buttons = [item.proto.component_name for item in open_view(view).get("bidi_component")]
+        assert len(buttons) == 1 and buttons[0].endswith("light_dark"), view
 
 
 def test_both_themes_are_defined() -> None:
     """Streamlit offers visitors light and dark only when the settings define both."""
     config = tomllib.loads((PAGE.parents[3] / ".streamlit" / "config.toml").read_text("utf-8"))
-    assert set(config["theme"]) == {"light", "dark"}
+    assert {"light", "dark"} <= set(config["theme"])
+
+
+def test_sidebar_opens_each_page(use_llm: UseLLM) -> None:
+    use_llm()
+    page = click(open_page(), "Explore the numbers")
+    assert len(chart_specs(page)) == 2
+    assert "personal learning project" in words(click(page, "About"))
+    assert "Try an example:" in words(click(page, "New chat"))
+
+
+@pytest.mark.parametrize(("name", "colour"), [("logo", "#00693E"), ("logo-white", "#FFFFFF")])
+def test_logo_is_a_vector_drawing(name: str, colour: str) -> None:
+    drawing = (PAGE.parent / "images" / f"{name}.svg").read_text(encoding="utf-8")
+    assert drawing.startswith("<svg") and colour in drawing
+    assert "<image" not in drawing and "<script" not in drawing

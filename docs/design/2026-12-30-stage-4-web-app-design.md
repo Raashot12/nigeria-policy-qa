@@ -56,6 +56,10 @@ New questions left today: 12
 - **Explore the numbers:** the Stage 2 charts: top ministries by year, and one ministry over time, each
   with an inflation switch. The charts are live (Altair, not matplotlib pictures): they show each figure on
   hover or tap. Each has its figures in a table below it, always open. (Owner's request, 2027-01-01.)
+- **Layout (owner's request, 2027-01-01):** like ChatGPT. The sidebar holds the logo, "New chat", the other
+  pages and this visit's chats. The first view has the question box in the middle with the examples below; then
+  questions sit on the right with answers under them, and the box stays at the bottom. Each question is still
+  answered on its own, without the earlier ones. Chats last for the visit and are never saved.
 - **Light and dark:** the page follows the visitor's device, and a "Light / dark" button changes it. The
   browser remembers the choice. (Owner's request, 2027-01-01.)
 - **About:** what it covers, how it checks answers, the measured scores with their limits, that it isn't an
