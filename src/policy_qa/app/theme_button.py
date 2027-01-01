@@ -1,9 +1,13 @@
-"""The "Light / dark" button.
+"""The "Light / dark" button, and two things on the page that only a browser script can do.
 
 Streamlit already has a light and dark setting, which it remembers for each visitor, but it hides
 it in the corner menu and gives Python no way to change it. This button presses that setting, so
 the page changes at once and keeps the answer on screen. If a later Streamlit moves the setting,
 the button saves the choice itself and reloads the page.
+
+Two more jobs, because Python can't do them. The page moves to the newest question (the ``question``
+given in ``data``), or its answer would arrive below the screen. And on a phone the sidebar covers
+the page, and Streamlit leaves it open after a button in it is pressed, so the script closes it.
 """
 
 from streamlit.components.v2 import component
@@ -46,7 +50,38 @@ function isDark(element) {
   return r + g + b < 384;
 }
 
-export default function ({ parentElement }) {
+function closeSidebarOnPhone(event) {
+  const sidebar = event.target.closest?.('[data-testid="stSidebar"]');
+  const pressed = event.target.closest?.('[data-testid="stButton"] button');
+  if (sidebar && pressed && window.innerWidth < 768) {
+    setTimeout(() => find("stSidebarCollapseButton")?.querySelector("button")?.click(), 150);
+  }
+}
+
+// Keeps the question at the top of the screen while its answer arrives, until the visitor acts.
+function follow(question) {
+  if (window.policyQaQuestion === question) return;
+  window.policyQaQuestion = question;
+  if (!question) return;
+  const acts = ["wheel", "touchmove", "pointerdown", "keydown"];
+  const started = Date.now();
+  const stop = () => {
+    clearInterval(timer);
+    acts.forEach((act) => window.removeEventListener(act, stop));
+  };
+  const timer = setInterval(() => {
+    if (window.policyQaQuestion !== question || Date.now() - started > 90000) return stop();
+    document.querySelector(`.st-key-${question}`)?.scrollIntoView({ block: "start" });
+  }, 250);
+  acts.forEach((act) => window.addEventListener(act, stop, { passive: true }));
+}
+
+export default function ({ parentElement, setTriggerValue, data }) {
+  follow(data?.question);
+  if (!window.policyQaSidebar) {
+    window.policyQaSidebar = true;
+    document.addEventListener("click", closeSidebarOnPhone);
+  }
   const button = parentElement.querySelector("button");
   button.onclick = async () => {
     const next = isDark(button) ? "Light" : "Dark";
@@ -58,6 +93,7 @@ export default function ({ parentElement }) {
       choice.click();
       if (find(item)) menu?.click();
       button.focus();
+      setTimeout(() => setTriggerValue("switched", next), 300);  // Python redraws the logo
     } else {
       localStorage.setItem(`stActiveTheme-${location.pathname}-v2`, JSON.stringify(next));
       location.reload();
